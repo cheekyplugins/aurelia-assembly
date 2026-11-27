@@ -1,0 +1,398 @@
+// The Assembly of the Coast: screens and the live link. Content lives in data.js, scoring in sim.js.
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getDatabase,ref,set,update,onValue,push,remove,get,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import {NATIONS,STATS,SHORT,BASE,ROUNDS,CARRY,MOVES,DILEMMA} from './data.js';
+import * as S from './sim.js';
+
+const firebaseConfig={
+  apiKey:"AIzaSyDuT9i-W6-0iT1QNfmWsDhpQau_beaQTDk",
+  authDomain:"aurelia-assembly.firebaseapp.com",
+  databaseURL:"https://aurelia-assembly-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"aurelia-assembly",
+  storageBucket:"aurelia-assembly.firebasestorage.app",
+  messagingSenderId:"865688064877",
+  appId:"1:865688064877:web:7e16dd26a28539abc80064"
+};
+const db=getDatabase(initializeApp(firebaseConfig));
+let offset=0;
+onValue(ref(db,'.info/serverTimeOffset'),s=>{offset=Number(s.val())||0});
+const now=()=>Date.now()+offset;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('assembly-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+          set(k,v){try{localStorage.setItem('assembly-'+k,JSON.stringify(v))}catch(e){}},
+          del(k){try{localStorage.removeItem('assembly-'+k)}catch(e){}}};
+const nm=S.nameOf;
+const KEYS=S.KEYS;
+const JOIN_URL=location.origin+location.pathname.replace(/index\.html$/,'');
+
+const G={role:null,code:null,nation:null,pin:null,pins:{},config:null,base:BASE,manual:{},answers:{},joined:{}};
+let unsubs=[],lastKey='',formKey='',lastBeep=-1,sound=false,panelOpen=false,showPins=false,openAdjust=null;
+
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
+
+// ---------- sound
+let ac=null;
+function beep(f,d,force){if(!sound&&!force)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+function fanfare(){beep(523,.18);setTimeout(()=>beep(659,.18),160);setTimeout(()=>beep(784,.35),320)}
+
+// ---------- time
+function elapsed(){const c=G.config;if(!c||!c.start)return -1;return (now()-c.start)*(c.speed||1)/60000}
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+
+// ---------- live link
+function subscribe(){
+  unsubs.forEach(u=>u());unsubs=[];
+  const b=`games/${G.code}`;
+  const on=(p,f)=>unsubs.push(onValue(ref(db,`${b}/${p}`),s=>{f(s.val());refresh(true)},e=>toast('Connection problem: '+e.message)));
+  on('config',v=>{G.config=v});
+  on('base',v=>{G.base=v||BASE});
+  on('manual',v=>{G.manual=v||{}});
+  on('answers',v=>{G.answers=v||{}});
+  on('joined',v=>{G.joined=v||{}});
+}
+
+// ---------- routing
+function leave(){unsubs.forEach(u=>u());unsubs=[];Object.assign(G,{role:null,code:null,nation:null,pin:null,config:null});LS.del('team');location.hash='';landing()}
+function route(){
+  const h=location.hash.replace('#','');
+  if(h==='host')return hostSetup();
+  if(h==='join')return joinScreen();
+  const team=LS.get('team',null);
+  if(team&&team.code){return enterTeam(team.code,team.nation,team.pin,true)}
+  landing();
+}
+window.addEventListener('hashchange',()=>{if(!G.role)route()});
+
+function masthead(){
+  const r=$('#mastright');
+  if(!G.role){r.innerHTML='';$('#mastsub').textContent='By order of the High Council of Aurelia';return}
+  $('#mastsub').textContent=G.role==='host'?'Main screen · High Council':`${nm(G.nation)} · Cabinet laptop`;
+  r.innerHTML=`<span class="pill gold">Game ${esc(G.code)}</span><button class="ghost small" id="leave">Leave</button>`;
+}
+
+// ---------- landing
+function landing(){
+  G.role=null;masthead();
+  $('#app').innerHTML=`<section class="hero">
+    <h1>The Assembly of the Coast</h1>
+    <p>Four crises. Eight nations. One clock that nobody can stop.</p>
+    <div class="choices">
+      <button class="choice" id="go-host"><h2>Main screen</h2><span>For the High Council. Start a game and put it on the projector.</span></button>
+      <button class="choice" id="go-join"><h2>Join as a Cabinet</h2><span>One laptop per nation. You need the game code and your nation's PIN.</span></button>
+    </div></section>`;
+}
+
+// ---------- host
+function hostSetup(){
+  masthead();
+  const saved=LS.get('host',null);
+  $('#app').innerHTML=`<div class="wrap" style="max-width:760px"><div class="paper">
+    <h2 style="font-size:40px">The main screen</h2>
+    <p class="muted">Start a fresh game for today's class, or pick up the game this computer started earlier.</p>
+    <div class="btnrow" style="margin-top:18px"><button id="newgame">Start a new game</button>
+    ${saved?`<button class="ghost" style="color:var(--ink);border-color:var(--ink)" id="continue">Continue game ${esc(saved.code)}</button>`:''}</div>
+    <p id="hostmsg" class="err"></p></div></div>`;
+}
+const LETTERS='ABCDEFGHJKLMNPQRSTUVWXYZ';
+async function newGame(){
+  $('#hostmsg').textContent='';
+  try{
+    let code='';
+    for(let t=0;t<6;t++){code=Array.from({length:4},()=>LETTERS[Math.floor(Math.random()*LETTERS.length)]).join('');const ex=await get(ref(db,`games/${code}/config`));if(!ex.exists())break}
+    const pins={};KEYS.forEach(k=>{pins[k]=String(1000+Math.floor(Math.random()*9000))});
+    const u={config:{created:serverTimestamp(),start:0,speed:1},base:BASE};
+    KEYS.forEach(k=>{u['pins/'+k]=pins[k]});
+    await update(ref(db,`games/${code}`),u);
+    LS.set('host',{code,pins});
+    startHost(code,pins);
+  }catch(e){$('#hostmsg').textContent='Could not create the game: '+e.message}
+}
+function startHost(code,pins){
+  Object.assign(G,{role:'host',code,pins,nation:null});sound=true;
+  location.hash='host';masthead();liveSkeleton();subscribe();ensurePanelButton();
+}
+
+// ---------- team
+function joinScreen(){
+  masthead();
+  const last=LS.get('lastjoin',{});
+  $('#app').innerHTML=`<div class="wrap" style="max-width:760px"><form class="paper" id="joinform">
+    <h2 style="font-size:40px">Join the Assembly</h2>
+    <p class="muted">One laptop per Cabinet. The code is on the main screen; your PIN is on your nation's card.</p>
+    <label for="jcode">Game code</label><input id="jcode" maxlength="4" autocomplete="off" style="text-transform:uppercase;font-size:24px;letter-spacing:.2em" value="${esc(last.code||'')}">
+    <label for="jnation">Your nation</label><select id="jnation"><option value="">Choose your nation</option>${NATIONS.map(n=>`<option value="${n.k}"${last.nation===n.k?' selected':''}>${n.n}, ${n.t}</option>`).join('')}</select>
+    <label for="jpin">Your PIN</label><input id="jpin" inputmode="numeric" maxlength="4" autocomplete="off" style="font-size:24px;letter-spacing:.2em">
+    <div class="btnrow" style="margin-top:18px"><button type="submit">Take our seat</button></div>
+    <p id="joinmsg" class="err"></p></form></div>`;
+}
+async function enterTeam(code,nation,pin,silent){
+  code=String(code||'').toUpperCase().trim();pin=String(pin||'').trim();
+  const msg=t=>{const m=$('#joinmsg');if(m)m.textContent=t};
+  if(!/^[A-Z]{4}$/.test(code))return silent?joinScreen():msg('The game code is four letters, shown on the main screen.');
+  if(!KEYS.includes(nation))return silent?joinScreen():msg('Choose your nation.');
+  if(!/^\d{4}$/.test(pin))return silent?joinScreen():msg('The PIN is four numbers.');
+  try{
+    const cfg=await get(ref(db,`games/${code}/config`));
+    if(!cfg.exists()){if(silent){LS.del('team');return joinScreen()}return msg('No game with that code. Check the main screen.')}
+    try{const p=await get(ref(db,`games/${code}/pins/${nation}`));if(p.exists()&&String(p.val())!==pin){if(silent){LS.del('team');return joinScreen()}return msg('That PIN is not right for '+nm(nation)+'.')}}catch(e){/* PINs are hidden once the security rules are on; the write below checks it */}
+    await set(ref(db,`games/${code}/joined/${nation}`),{pin,at:serverTimestamp()});
+  }catch(e){if(silent){LS.del('team');return joinScreen()}return msg('That PIN is not right for '+nm(nation)+', or the game is closed.')}
+  LS.set('team',{code,nation,pin});LS.set('lastjoin',{code,nation});
+  Object.assign(G,{role:'team',code,nation,pin});sound=false;
+  location.hash='';masthead();liveSkeleton();subscribe();
+}
+
+// ---------- live screen
+function liveSkeleton(){
+  formKey='';lastKey='';
+  $('#app').innerHTML=`<div class="wrap live">
+    <section>
+      <div class="phase"><div class="name" id="pname"></div><div class="steps" id="steps"></div></div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="bar" id="bar"><i style="width:0"></i></div>
+      <div id="content"></div>
+      <div id="formbox"></div>
+    </section>
+    <aside><div class="paper board"><h2 style="font-size:30px">The standings</h2><p class="muted" id="boardnote" style="font-size:14px;margin:4px 0 12px"></p><div class="rows" id="rows"></div><div class="subs" id="subs"></div></div></aside>
+  </div>`;
+}
+
+function stepsHTML(p){
+  if(p.r<0||['wait','end','close','open'].includes(p.k))return '';
+  const order=['news','cabinet','answer','reveal'],lab={news:'News',cabinet:'Cabinet',answer:'Answers',reveal:'Reveal'};
+  const i=order.indexOf(p.k);
+  return `<span>Crisis ${p.r+1} of 4</span>`+order.map((k,j)=>`<span class="${j===i?'now':j<i?'done':''}">${lab[k]}</span>`).join('');
+}
+
+function newsHTML(p){
+  const R=ROUNDS[p.r],el=elapsed();
+  const twist=(p.k==='cabinet'&&el-p.s>=S.TWIST_AT)||p.k==='answer';
+  let h='';
+  if(p.r>0){const prev=S.roundResult(p.r-1,G.answers['r'+(p.r-1)]);h+=`<div class="carry">${esc(prev.passed?CARRY[p.r-1].pass:CARRY[p.r-1].fail)}</div>`}
+  h+=`<div class="card news"><span class="kick">Crisis ${p.r+1} of 4 · ${esc(R.kind)}</span><h2>${esc(R.name)}</h2><p>${esc(R.news)}</p></div>`;
+  if(twist)h+=`<div class="twist">Breaking: ${esc(R.twist)}</div>`;
+  h+=`<div class="motion"><b>The joint motion before the Assembly</b><p style="margin:6px 0 0">${esc(R.motion)}</p><p class="rules" style="margin:8px 0 0">It passes if five or more nations back it.</p></div>`;
+  return h;
+}
+
+function resultCard(k,R,i){
+  const a=(G.answers['r'+R.r]||{})[k],per=R.per[k],r=R.r;
+  const move=a&&MOVES[r][a.move]?MOVES[r][a.move][0]:null;
+  const dl=a&&DILEMMA[r][k]&&DILEMMA[r][k][1][a.dilemma]?DILEMMA[r][k][1][a.dilemma][0]:null;
+  return `<div class="res" style="animation-delay:${i*0.12}s"><div class="top"><h3>${nm(k)}</h3><span class="net ${per.net>0?'up':per.net<0?'dn':''}">${per.net>0?'+':''}${per.net}</span></div>
+    ${a?`<div class="sol">“${esc(a.solution||'')}”</div><div class="muted" style="font-size:14px;margin-bottom:6px">${a.motion===0?'Backed':'Opposed'} the motion · ${esc(move||'')} · ${esc(dl||'')}${a.partner?' · turned to '+nm(a.partner):''}</div>`:'<div class="sol">An empty chair.</div>'}
+    <div class="chips">${per.changes.map(c=>`<span class="${c.v>0?'up':'dn'}">${SHORT[c.i]} ${c.v>0?'+':''}${c.v}: ${esc(c.why)}</span>`).join('')}</div></div>`;
+}
+function verdictHTML(R){
+  return `<div class="verdict ${R.passed?'pass':'fail'}"><span class="kick">Crisis ${R.r+1} · the verdict</span>
+    <h2>${esc(ROUNDS[R.r].motion.split(':')[0])} ${R.passed?'passes':'fails'}, ${R.back.length} to ${R.opp.length}</h2>
+    <p style="margin:8px 0 0">Backed by ${R.back.map(nm).join(', ')||'nobody'}.${R.got.length<8?` ${8-R.got.length} empty chair${8-R.got.length>1?'s':''}.`:''}${R.mutual.length?` Pacts: ${R.mutual.map(m=>nm(m[0])+' and '+nm(m[1])).join('; ')}.`:''}</p></div>`;
+}
+
+function contentHTML(p){
+  const host=G.role==='host';
+  if(p.k==='wait'){
+    if(host){
+      const joined=KEYS.filter(k=>G.joined[k]);
+      return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div>
+        <div class="tiles">${NATIONS.map(n=>`<div class="tile ${G.joined[n.k]?'on':''}"><b>${n.n}</b><span class="muted">${G.joined[n.k]?'Seated':'Waiting'}</span></div>`).join('')}</div>
+        <p class="muted" style="margin-top:16px">${joined.length} of 8 Cabinets seated. Open the teacher controls (bottom right) to see the PINs and start the clock.</p>`;
+    }
+    return `<div class="card news"><span class="kick">You are seated</span><h2>${nm(G.nation)} has taken its seat</h2><p>Wait for the High Council to start the clock. Keep this page open: your briefings and questions will appear here.</p></div>`;
+  }
+  if(p.k==='open'){
+    return `<div class="card news"><span class="kick">Opening</span><h2>The Assembly of the Coast is in session</h2>
+      <p>Four crises will reach the coast today. For each one: two minutes of breaking news, fifteen minutes in Cabinet, four minutes to submit your answers, then the reveal.</p></div>
+      <div class="card rules" style="font-size:17px"><p style="margin:0 0 8px"><b>The rules.</b> A different minister facilitates each crisis, chosen by the Cabinet before the news breaks.</p>
+      <p style="margin:0 0 8px">Every Cabinet answers the same five questions: the joint motion, its first move, who it turns to, its own dilemma, and its solution in one sentence. Your solution is read out at the reveal.</p>
+      <p style="margin:0">The Council does not tell you what each answer does to your stats. You find out at the reveal. A Cabinet that submits nothing leaves an empty chair, and the coast notices.</p></div>
+      ${host?'':`<div class="brief"><h3>${nm(G.nation)}: decide now</h3><p style="margin:0">Who facilitates the first crisis?</p></div>`}`;
+  }
+  if(p.k==='close'||p.k==='end'){
+    const st=S.standings(G.base,G.answers,G.manual,elapsed());
+    const moves=KEYS.map(k=>({k,c:S.total(st[k])-S.total(G.base[k])})).sort((a,b)=>b.c-a.c);
+    return `<div class="card news"><span class="kick">The Assembly rises</span><h2>Four crises. One coast.</h2>
+      <p>Biggest rise: <b>${nm(moves[0].k)}</b> (${moves[0].c>0?'+':''}${moves[0].c}). Biggest fall: <b>${nm(moves[7].k)}</b> (${moves[7].c>0?'+':''}${moves[7].c}).</p></div>`+
+      ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<div class="card"><span class="kick">Crisis ${r+1}: ${esc(ROUNDS[r].name)}</span><p style="margin:4px 0 0">${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.${host?'':` ${nm(G.nation)}: ${R.per[G.nation].net>0?'+':''}${R.per[G.nation].net}.`}</p></div>`}).join('');
+  }
+  if(p.k==='reveal'){
+    const R=S.roundResult(p.r,G.answers['r'+p.r]);
+    if(host){const order=KEYS.slice().sort((a,b)=>R.per[b].net-R.per[a].net);return verdictHTML(R)+`<div class="results">${order.map((k,i)=>resultCard(k,R,i)).join('')}</div>`}
+    return verdictHTML(R)+`<div class="results" style="grid-template-columns:minmax(0,1fr)">${resultCard(G.nation,R,0)}</div><p class="muted">Everyone's results are on the main screen.</p>`;
+  }
+  // news, cabinet, answer
+  let h=newsHTML(p);
+  if(!host)h+=`<div class="brief"><h3>For ${nm(G.nation)}'s eyes only</h3><p style="margin:0">${esc(ROUNDS[p.r].b[G.nation])}</p></div>`;
+  if(host&&p.k==='cabinet')h+=`<p class="rules">Cabinets are facilitating. Answers open on their laptops now and close when the reveal begins.</p>`;
+  return h;
+}
+
+// ---------- team form
+function draftKey(r){return `draft-${G.code}-${G.nation}-${r}`}
+function formHTML(p){
+  if(G.role!=='team'||!S.canAnswer(p))return '';
+  const r=p.r,k=G.nation,d=LS.get(draftKey(r),{}),sub=(G.answers['r'+r]||{})[k];
+  const v=sub||d;
+  const radio=(name,opts)=>`<div class="opts">${opts.map((o,i)=>`<label class="opt"><input type="radio" name="${name}" value="${i}"${String(v[name])===String(i)?' checked':''}> <span>${esc(o)}</span></label>`).join('')}</div>`;
+  const dl=DILEMMA[r][k];
+  return `<form class="paper" id="answers" style="margin-top:6px">
+    <h2 style="font-size:32px">${nm(k)}'s answers to crisis ${r+1}</h2>
+    <p class="muted">Facilitate first, then answer together. You can change and resubmit until the reveal; the last one counts.</p>
+    <div class="q"><div class="qt">1. Does ${nm(k)} back the joint motion?</div><div class="qs">${esc(ROUNDS[r].motion)}</div>${radio('motion',['We back it','We oppose it'])}</div>
+    <div class="q"><div class="qt">2. Your first move</div><div class="qs">What does ${nm(k)} do in the first 72 hours?</div>${radio('move',MOVES[r].map(m=>m[0]))}</div>
+    <div class="q"><div class="qt">3. Who do you turn to first?</div><div class="qs">If they also name you, it becomes a pact.</div>
+      <select name="partner"><option value="">Nobody: we go it alone</option>${NATIONS.filter(n=>n.k!==k).map(n=>`<option value="${n.k}"${v.partner===n.k?' selected':''}>${n.n}</option>`).join('')}</select></div>
+    <div class="q"><div class="qt">4. Your own dilemma</div><div class="qs">${esc(dl[0])}</div>${radio('dilemma',dl[1].map(o=>o[0]))}</div>
+    <div class="q"><label for="fac" class="qt" style="margin:0">5. Who facilitated this crisis?</label><input id="fac" name="fac" maxlength="60" value="${esc(v.fac||'')}"></div>
+    <div class="q"><label for="sol" class="qt" style="margin:0">6. Your solution in one sentence</label><div class="qs">This is read out on the main screen at the reveal.</div><textarea id="sol" name="solution" rows="3" maxlength="220">${esc(v.solution||'')}</textarea></div>
+    <div class="submitbar"><button type="submit">Submit to the Council</button><span class="status ${sub?'ok':''}" id="substatus">${sub?'Received by the Council. You can still change it.':'Not yet submitted.'}</span></div>
+  </form>`;
+}
+function readForm(){
+  const f=$('#answers');if(!f)return null;const fd=new FormData(f);
+  const num=x=>fd.get(x)==null?null:Number(fd.get(x));
+  return {motion:num('motion'),move:num('move'),dilemma:num('dilemma'),partner:fd.get('partner')||'',fac:String(fd.get('fac')||'').slice(0,60),solution:String(fd.get('solution')||'').slice(0,220)};
+}
+async function submitAnswers(){
+  const p=S.phaseAt(elapsed());
+  if(!S.canAnswer(p)){toast('Answers are closed for this crisis.');return}
+  const a=readForm();
+  if(a.motion==null||a.move==null||a.dilemma==null){toast('Answer questions 1, 2 and 4 first.');return}
+  if(!a.solution.trim()){toast('Write your solution in one sentence (question 6).');return}
+  try{
+    await set(ref(db,`games/${G.code}/answers/r${p.r}/${G.nation}`),{...a,pin:G.pin,at:serverTimestamp()});
+    const s=$('#substatus');if(s){s.textContent='Received by the Council. You can still change it.';s.className='status ok'}
+    beep(880,.2,true);toast('Received by the Council.');
+  }catch(e){toast('Not sent: '+e.message)}
+}
+
+// ---------- standings board (rows move smoothly when the order changes)
+function updateBoard(p){
+  const rowsEl=$('#rows');if(!rowsEl)return;
+  const el=elapsed(),st=S.standings(G.base,G.answers,G.manual,el);
+  const list=KEYS.map(k=>({k,t:S.total(st[k]),c:S.total(st[k])-S.total(G.base[k])})).sort((a,b)=>b.t-a.t||a.k.localeCompare(b.k));
+  const mx=Math.max(...list.map(x=>x.t)),mn=Math.min(...list.map(x=>x.t))-12;
+  list.forEach((x,i)=>{
+    let row=rowsEl.querySelector(`[data-k="${x.k}"]`);
+    if(!row){row=document.createElement('div');row.className='row';row.dataset.k=x.k;row.innerHTML=`<span class="rank"></span><div><div class="nm">${nm(x.k)}</div><div class="tb"><i></i></div></div><span class="chg"></span><span class="tot"></span>`;rowsEl.appendChild(row)}
+    row.style.transform=`translateY(${i*62}px)`;
+    row.querySelector('.rank').textContent=i+1;
+    row.querySelector('.tot').textContent=x.t;
+    row.querySelector('.tb i').style.width=Math.round((x.t-mn)/Math.max(1,mx-mn)*100)+'%';
+    const c=row.querySelector('.chg');c.textContent=x.c>0?'+'+x.c:x.c===0?'·':String(x.c);c.className='chg '+(x.c>0?'up':x.c<0?'dn':'zero');
+    if(G.role==='team')row.querySelector('.nm').style.textDecoration=x.k===G.nation?'underline':'none';
+  });
+  $('#boardnote').textContent=p.k==='wait'?'Starting positions: the Week 9 results.':'Change since the Assembly opened beside each total.';
+  const r=p.r;
+  $('#subs').innerHTML=(r>=0&&['news','cabinet','answer','reveal'].includes(p.k))?KEYS.map(k=>`<span class="${(G.answers['r'+r]||{})[k]?'in':''}">${nm(k)}</span>`).join(''):'';
+}
+
+// ---------- the render loop
+function refresh(dataChanged){
+  if(!G.role||!$('#clock'))return;
+  const el=elapsed(),p=S.phaseAt(el);
+  const twist=p.k==='cabinet'&&el-p.s>=S.TWIST_AT;
+  const key=`${p.k}-${p.r}-${twist}`;
+  if(key!==lastKey||dataChanged){
+    if(key!==lastKey&&lastKey){if(p.k==='reveal')fanfare();else{beep(660,.25);setTimeout(()=>beep(880,.35),260)}}
+    lastKey=key;document.body.dataset.phase=p.k;
+    $('#pname').textContent=(p.r>=0&&['news','cabinet','answer','reveal'].includes(p.k)?ROUNDS[p.r].name+' · ':'')+p.t;
+    $('#steps').innerHTML=stepsHTML(p);
+    $('#content').innerHTML=contentHTML(p);
+    const fk=G.role==='team'&&S.canAnswer(p)?'r'+p.r:'none';
+    if(fk!==formKey){formKey=fk;$('#formbox').innerHTML=formHTML(p)}
+    else if(G.role==='team'&&fk!=='none'){const sub=(G.answers['r'+p.r]||{})[G.nation];const s=$('#substatus');if(s&&sub){s.textContent='Received by the Council. You can still change it.';s.className='status ok'}}
+    updateBoard(p);
+    if(panelOpen)renderPanel();
+  }
+}
+function tick(){
+  if(!G.role||!$('#clock'))return;
+  const el=elapsed(),p=S.phaseAt(el);
+  let left,len;
+  if(p.k==='wait'){left=0;len=1}else if(p.k==='end'){left=0;len=1}else{left=p.s+p.d-el;len=p.d}
+  const secs=Math.max(0,Math.ceil(left*60));
+  const c=$('#clock');
+  c.textContent=p.k==='wait'?'--:--':fmt(secs);
+  const hot=!['wait','end','open','close'].includes(p.k);
+  c.className='clock'+(hot&&secs<=30?' panic':hot&&secs<=120?' warn':'');
+  const bar=$('#bar');bar.className='bar'+(hot&&secs<=120?' warn':'');bar.firstElementChild.style.width=(p.k==='wait'?0:Math.min(100,(1-left/len)*100))+'%';
+  if(hot&&secs<=10&&secs>0&&secs!==lastBeep){lastBeep=secs;beep(1000,.07)}
+  refresh(false);
+}
+setInterval(tick,200);
+
+// ---------- teacher controls
+function ensurePanelButton(){
+  if($('#drawer'))return;
+  const b=document.createElement('div');b.className='drawer';b.id='drawer';
+  b.innerHTML='<button id="togglepanel">Teacher controls</button>';document.body.appendChild(b);
+  const p=document.createElement('div');p.className='panel paper hide';p.id='panel';document.body.appendChild(p);
+}
+function renderPanel(){
+  const pn=$('#panel');if(!pn)return;
+  const el=elapsed(),p=S.phaseAt(el),started=G.config&&G.config.start;
+  const st=S.standings(G.base,G.answers,G.manual,el);
+  pn.innerHTML=`<h3 style="margin-top:0">The clock</h3>
+    ${started?`<div class="btnrow"><button class="small" data-act="plus">+1 minute</button><button class="small" data-act="minus">−1 minute</button><button class="small" data-act="next">Skip to next stage</button></div>
+      <p class="muted" style="font-size:14px">Now: ${esc(p.t)}${p.r>=0&&p.k!=='close'?', crisis '+(p.r+1):''}. ${G.config.speed>1?'Preview speed: 20×.':''}</p>`
+      :`<div class="btnrow"><button data-act="start">Start the Assembly now</button><button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="preview">Preview at 20× speed</button></div>`}
+    <div class="btnrow" style="margin-top:8px"><button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="sound">${sound?'Sound on':'Sound off'}</button></div>
+    <h3>PINs for the Cabinets</h3>
+    ${showPins?`<div class="pins">${KEYS.map(k=>`<span>${nm(k)}</span><b>${esc((G.pins||{})[k]||'?')}</b>`).join('')}</div><button class="small" data-act="hidepins" style="margin-top:6px">Hide PINs</button>`:`<button class="small" data-act="showpins">Show PINs (not on the projector!)</button>`}
+    <h3>Adjust a nation by hand</h3>
+    <select id="adjnation"><option value="">Choose a nation</option>${KEYS.map(k=>`<option value="${k}"${openAdjust===k?' selected':''}>${nm(k)}</option>`).join('')}</select>
+    ${openAdjust?`<div class="adjust" style="margin-top:8px">${STATS.map((s,i)=>`<div><span>${SHORT[i]} ${st[openAdjust][i]}</span><span><button class="small" data-adj="${i},-1" aria-label="${s} down">−</button><button class="small" data-adj="${i},1" aria-label="${s} up">+</button></span></div>`).join('')}</div>`:''}
+    <div class="btnrow" style="margin-top:8px"><button class="small" data-act="undo"${Object.keys(G.manual||{}).length?'':' disabled'}>Undo last hand change</button></div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Starting stats</summary><p class="muted" style="font-size:13px">Loaded with the Week 9 results. Change any number before you start.</p>
+      <div class="statgrid"><span></span>${SHORT.map(s=>`<b>${s}</b>`).join('')}${KEYS.map(k=>`<span>${nm(k)}</span>${(G.base[k]||[]).map((v,i)=>`<input aria-label="${nm(k)} ${STATS[i]}" data-base="${k},${i}" value="${v}" inputmode="numeric">`).join('')}`).join('')}</div></details>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Finish</summary>
+      <p class="muted" style="font-size:13px">Leaving does not delete anything. This computer remembers the game, so you can continue it later.</p>
+      <button class="small" data-act="leave">Leave this game</button></details>`;
+}
+async function setStart(start,speed){await update(ref(db,`games/${G.code}/config`),speed?{start,speed}:{start})}
+async function panelAction(a){
+  const c=G.config||{},sp=c.speed||1,el=elapsed();
+  if(a==='start'){sound=true;beep(660,.2);await setStart(now(),1)}
+  if(a==='preview'){sound=true;await setStart(now(),20)}
+  if(a==='plus')await setStart(c.start+60000/sp);
+  if(a==='minus')await setStart(c.start-60000/sp);
+  if(a==='next'){const p=S.phaseAt(el);const target=p.k==='wait'?0:p.s+p.d;await setStart(now()-target*60000/sp)}
+  if(a==='sound')sound=!sound;
+  if(a==='showpins')showPins=true;
+  if(a==='hidepins')showPins=false;
+  if(a==='undo'){const ks=Object.keys(G.manual||{}).sort();if(ks.length)await remove(ref(db,`games/${G.code}/manual/${ks[ks.length-1]}`))}
+  if(a==='leave'){panelOpen=false;$('#panel')?.remove();$('#drawer')?.remove();leave();return}
+  renderPanel();
+}
+
+// ---------- events
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='go-host'){location.hash='host';hostSetup();return}
+  if(t.id==='go-join'){location.hash='join';joinScreen();return}
+  if(t.id==='newgame'){newGame();return}
+  if(t.id==='continue'){const s=LS.get('host',null);if(s)startHost(s.code,s.pins);return}
+  if(t.id==='leave'){$('#panel')?.remove();$('#drawer')?.remove();panelOpen=false;leave();return}
+  if(t.id==='togglepanel'){panelOpen=!panelOpen;$('#panel').classList.toggle('hide',!panelOpen);if(panelOpen)renderPanel();return}
+  if(t.dataset.act){panelAction(t.dataset.act).catch(err=>toast(err.message));return}
+  if(t.dataset.adj&&openAdjust){const[i,v]=t.dataset.adj.split(',').map(Number);push(ref(db,`games/${G.code}/manual`),{k:openAdjust,i,v,at:serverTimestamp()}).catch(err=>toast(err.message));return}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='joinform')enterTeam($('#jcode').value,$('#jnation').value,$('#jpin').value,false);
+  if(e.target.id==='answers')submitAnswers();
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='adjnation'){openAdjust=e.target.value||null;renderPanel();return}
+  const b=e.target.dataset.base;
+  if(b){const[k,i]=b.split(',');const v=parseInt(e.target.value,10);if(!isNaN(v))set(ref(db,`games/${G.code}/base/${k}/${i}`),v).catch(err=>toast(err.message))}
+});
+document.addEventListener('input',e=>{
+  const f=e.target.closest('#answers');if(!f||G.role!=='team')return;
+  const p=S.phaseAt(elapsed());if(p.r>=0)LS.set(draftKey(p.r),readForm());
+});
+
+route();

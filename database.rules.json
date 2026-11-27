@@ -1,0 +1,27 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "games": {
+      "$code": {
+        "config": { ".read": true, ".write": true },
+        "base": { ".read": true, ".write": true },
+        "manual": { ".read": true, ".write": true },
+        "pins": {
+          ".read": false,
+          "$nation": { ".write": "!data.exists()" }
+        },
+        "joined": {
+          ".read": true,
+          "$nation": { ".write": "newData.child('pin').val() === root.child('games').child($code).child('pins').child($nation).val()" }
+        },
+        "answers": {
+          ".read": true,
+          "$round": {
+            "$nation": { ".write": "newData.child('pin').val() === root.child('games').child($code).child('pins').child($nation).val()" }
+          }
+        }
+      }
+    }
+  }
+}
