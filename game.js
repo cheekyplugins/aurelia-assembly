@@ -191,6 +191,66 @@ function verdictHTML(R){
     <p style="margin:8px 0 0">Backed by ${R.back.map(nm).join(', ')||'nobody'}.${R.got.length<8?` ${8-R.got.length} empty chair${8-R.got.length>1?'s':''}.`:''}${R.mutual.length?` Pacts: ${R.mutual.map(m=>nm(m[0])+' and '+nm(m[1])).join('; ')}.`:''}</p></div>`;
 }
 
+function rulesHTML(){
+  return `<div class="card howto"><span class="kick">How the Assembly works</span><h2>Four crises. Two hours. One clock nobody can stop.</h2>
+  <div class="flow">
+    <div><b>2 min</b><span>Breaking news</span><small>The crisis hits every screen at once.</small></div>
+    <div><b>15 min</b><span>Cabinet session</span><small>Your facilitator runs the discussion. A twist lands at minute 8.</small></div>
+    <div><b>4 min</b><span>Answers</span><small>The choices appear on your laptop. Match them to what you decided.</small></div>
+    <div><b>4 min</b><span>The reveal</span><small>The Council scores every nation and the standings move.</small></div>
+  </div>
+  <ol class="rulelist">
+    <li><b>One laptop per Cabinet.</b> It shows the crisis, your secret briefing and, later, your questions.</li>
+    <li><b>A different facilitator for every crisis,</b> chosen by your Cabinet before the news breaks.</li>
+    <li><b>Five decisions each time:</b> back or oppose the joint motion, your first move, who you turn to, your own dilemma, and your solution in one sentence.</li>
+    <li><b>The joint motion needs five nations.</b> Name a nation that names you back and it becomes a pact.</li>
+    <li><b>Nobody tells you what an answer does to your stats</b> until the reveal. Each crisis carries the consequences of the last.</li>
+    <li><b>No answer, no seat.</b> A Cabinet that submits nothing leaves an empty chair, and the whole coast sees it.</li>
+  </ol></div>`;
+}
+const FAC_STEPS=[[0,2,'Diverge','Two minutes of silence: every minister writes down their own ideas.'],[2,10,'Discuss','The facilitator takes each idea in turn. Every minister brings their own ministry’s facts.'],[10,15,'Decide','Settle the four decisions and write your solution in one sentence.']];
+function facStep(p,el){const m=el-p.s;return FAC_STEPS.findIndex(([a,b])=>m>=a&&m<b)}
+function facCardHTML(p,el){
+  const i=facStep(p,el);
+  return `<div class="card faccard"><span class="kick">The facilitator’s card</span><div class="flow three">${FAC_STEPS.map(([a,b,t,d],j)=>`<div class="${j===i?'nowstep':j<i?'donestep':''}"><b>${t}</b><span>Minutes ${a}–${b}</span><small>${d}</small></div>`).join('')}</div></div>`;
+}
+function awardsData(list){
+  const z=()=>Object.fromEntries(KEYS.map(k=>[k,0]));
+  const noms=z(),pacts=z(),firsts=z(),empty=z();
+  ROUNDS.forEach((_,r)=>{
+    const A=G.answers['r'+r]||{},R=S.roundResult(r,A);
+    Object.entries(R.noms).forEach(([k,n])=>noms[k]+=n);
+    R.mutual.forEach(([a,b])=>{pacts[a]++;pacts[b]++});
+    KEYS.forEach(k=>{if(!A[k])empty[k]++});
+    const ts=KEYS.filter(k=>A[k]&&typeof A[k].at==='number').sort((a,b)=>A[a].at-A[b].at);
+    if(ts.length)firsts[ts[0]]++;
+  });
+  const top=o=>{const m=Math.max(...Object.values(o));return m>0?KEYS.filter(k=>o[k]===m):[]};
+  const riser=list.slice().sort((a,b)=>b.c-a.c)[0];
+  return [
+    ['The Most Trusted Nation',top(noms),'Named most often by the others'],
+    ['The Grand Alliance',top(pacts),'Most pacts sealed'],
+    ['The Comeback of the Year',riser&&riser.c>0?[riser.k]:[],riser?`${riser.c>0?'+':''}${riser.c} since the Assembly opened`:''],
+    ['The Quickest Cabinet',top(firsts),'First to submit, most often'],
+    ['The Empty Chair',top(empty),'Missed the most crises']
+  ].filter(a=>a[1].length&&a[1].length<=2);
+}
+function finaleHTML(animate){
+  const st=S.standings(G.base,G.answers,G.manual,elapsed());
+  const list=KEYS.map(k=>({k,t:S.total(st[k]),c:S.total(st[k])-S.total(G.base[k])})).sort((a,b)=>b.t-a.t||a.k.localeCompare(b.k));
+  const STEP=1.6,d=i=>animate?i*STEP:0;
+  const ladder=list.slice(1).reverse().map((x,i)=>{const pos=8-i;return `<div class="lad${G.role==='team'&&x.k===G.nation?' me':''}" style="animation-delay:${d(i)}s"><span class="pos">${pos}</span><b>${nm(x.k)}</b><span class="lc ${x.c>0?'up':x.c<0?'dn':''}">${x.c>0?'+':''}${x.c}</span><span class="lt">${x.t}</span></div>`}).join('');
+  const w=list[0],wd=animate?7*STEP+2.4:0;
+  const conf=animate?Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${wd+(i%7)*0.15}s;background:${['#C9A13B','#E2C36A','#F4EFE4','#B23A2F'][i%4]}"></i>`).join(''):'';
+  const aw=awardsData(list);
+  return `<div class="finale"><div class="kick">The final reveal</div><h2>The High Council’s final ruling</h2>
+    <p class="muted" style="margin:6px 0 18px">Four crises, eight nations, one coast. From eighth place to first.</p>
+    <div class="ladder">${ladder}</div>
+    <div class="winner" style="animation-delay:${wd}s"><div class="confetti">${conf}</div><div class="kick">Leading the coast</div><h1>${nm(w.k)}</h1><div class="score">${w.t}</div><p>${w.c>0?'+':''}${w.c} since the Assembly opened</p></div>
+    ${aw.length?`<div class="awards">${aw.map((a,i)=>`<div class="award" style="animation-delay:${animate?wd+2+i*0.6:0}s"><span class="kick">${esc(a[0])}</span><b>${a[1].map(nm).join(' and ')}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`:''}
+    <div class="card" style="margin-top:18px;animation:none">${ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<p style="margin:4px 0"><b>${esc(ROUNDS[r].name)}:</b> ${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.</p>`}).join('')}</div></div>`;
+}
+
 function contentHTML(p){
   const host=G.role==='host';
   if(p.k==='wait'){
@@ -198,25 +258,14 @@ function contentHTML(p){
       const joined=KEYS.filter(k=>G.joined[k]);
       return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div>
         <div class="tiles">${NATIONS.map(n=>`<div class="tile ${G.joined[n.k]?'on':''}"><b>${n.n}</b><span class="muted">${G.joined[n.k]?'Seated':'Waiting'}</span></div>`).join('')}</div>
-        <p class="muted" style="margin-top:16px">${joined.length} of 8 Cabinets seated. Open the teacher controls (bottom right) to see the PINs and start the clock.</p>`;
+        <p class="muted" style="margin-top:16px">${joined.length} of 8 Cabinets seated. Open the teacher controls (bottom right) to see the PINs and start the clock.</p>`+rulesHTML();
     }
-    return `<div class="card news"><span class="kick">You are seated</span><h2>${nm(G.nation)} has taken its seat</h2><p>Wait for the High Council to start the clock. Keep this page open: your briefings and questions will appear here.</p></div>`;
+    return `<div class="card news"><span class="kick">You are seated</span><h2>${nm(G.nation)} has taken its seat</h2><p>Wait for the High Council to start the clock. Keep this page open: your briefings and questions will appear here.</p></div>`+rulesHTML();
   }
   if(p.k==='open'){
-    return `<div class="card news"><span class="kick">Opening</span><h2>The Assembly of the Coast is in session</h2>
-      <p>Four crises will reach the coast today. For each one: two minutes of breaking news, fifteen minutes in Cabinet, four minutes to submit your answers, then the reveal.</p></div>
-      <div class="card rules" style="font-size:17px"><p style="margin:0 0 8px"><b>The rules.</b> A different minister facilitates each crisis, chosen by the Cabinet before the news breaks.</p>
-      <p style="margin:0 0 8px">Every Cabinet answers the same five questions: the joint motion, its first move, who it turns to, its own dilemma, and its solution in one sentence. Your solution is read out at the reveal.</p>
-      <p style="margin:0">The Council does not tell you what each answer does to your stats. You find out at the reveal. A Cabinet that submits nothing leaves an empty chair, and the coast notices.</p></div>
-      ${host?'':`<div class="brief"><h3>${nm(G.nation)}: decide now</h3><p style="margin:0">Who facilitates the first crisis?</p></div>`}`;
+    return `<div class="card news"><span class="kick">The Assembly is in session</span><h2>Choose your first facilitator now</h2><p>The first crisis breaks in a few minutes. Before it does, every Cabinet decides who facilitates crisis 1, and who will take crises 2, 3 and 4. Nobody facilitates twice.</p></div>`+rulesHTML()+(host?'':`<div class="brief"><h3>${nm(G.nation)}: decide now</h3><p style="margin:0">Who facilitates each of the four crises?</p></div>`);
   }
-  if(p.k==='close'||p.k==='end'){
-    const st=S.standings(G.base,G.answers,G.manual,elapsed());
-    const moves=KEYS.map(k=>({k,c:S.total(st[k])-S.total(G.base[k])})).sort((a,b)=>b.c-a.c);
-    return `<div class="card news"><span class="kick">The Assembly rises</span><h2>Four crises. One coast.</h2>
-      <p>Biggest rise: <b>${nm(moves[0].k)}</b> (${moves[0].c>0?'+':''}${moves[0].c}). Biggest fall: <b>${nm(moves[7].k)}</b> (${moves[7].c>0?'+':''}${moves[7].c}).</p></div>`+
-      ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<div class="card"><span class="kick">Crisis ${r+1}: ${esc(ROUNDS[r].name)}</span><p style="margin:4px 0 0">${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.${host?'':` ${nm(G.nation)}: ${R.per[G.nation].net>0?'+':''}${R.per[G.nation].net}.`}</p></div>`}).join('');
-  }
+  if(p.k==='close'||p.k==='end')return finaleHTML(p.k==='close');
   if(p.k==='reveal'){
     const R=S.roundResult(p.r,G.answers['r'+p.r]);
     if(host){const order=KEYS.slice().sort((a,b)=>R.per[b].net-R.per[a].net);return verdictHTML(R)+`<div class="results">${order.map((k,i)=>resultCard(k,R,i)).join('')}</div>`}
@@ -225,21 +274,39 @@ function contentHTML(p){
   // news, cabinet, answer
   let h=newsHTML(p);
   if(!host)h+=`<div class="brief"><h3>For ${nm(G.nation)}'s eyes only</h3><p style="margin:0">${esc(ROUNDS[p.r].b[G.nation])}</p></div>`;
-  if(host&&p.k==='cabinet')h+=`<p class="rules">Cabinets are facilitating. Answers open on their laptops now and close when the reveal begins.</p>`;
+  if(p.k==='cabinet')h+=facCardHTML(p,elapsed());
+  if(host&&p.k==='answer')h+=`<div class="card"><span class="kick">The answer window is open</span><p style="margin:4px 0 0">The choices are now on every Cabinet’s laptop. Answers close when the reveal begins: the green names on the right are in.</p></div>`;
   return h;
 }
 
 // ---------- team form
 function draftKey(r){return `draft-${G.code}-${G.nation}-${r}`}
+function prepHTML(p){
+  const r=p.r,k=G.nation,d=LS.get(draftKey(r),{}),dl=DILEMMA[r][k];
+  return `<form class="paper" id="answers" style="margin-top:6px">
+    <h2 style="font-size:32px">${nm(k)}’s agenda for crisis ${r+1}</h2>
+    <p class="muted">Decide these four things in your Cabinet session. The choices only appear when the answer window opens, so decide what you actually want, not what sounds good on a list.</p>
+    <ol class="agenda">
+      <li><b>The joint motion:</b> does ${nm(k)} back ${esc(ROUNDS[r].motion.split(':')[0])}?</li>
+      <li><b>Our first move:</b> what does ${nm(k)} do in the first 72 hours?</li>
+      <li><b>Who do we turn to first,</b> and why would they help us?</li>
+      <li><b>Our own dilemma:</b> ${esc(dl[0])} What do we do?</li>
+    </ol>
+    <div class="q"><label for="fac" class="qt" style="margin:0">Who is facilitating this crisis?</label><input id="fac" name="fac" maxlength="60" value="${esc(d.fac||'')}"></div>
+    <div class="q"><label for="sol" class="qt" style="margin:0">Your solution in one sentence</label><div class="qs">Draft it as you go. It is read out on the main screen at the reveal.</div><textarea id="sol" name="solution" rows="3" maxlength="220">${esc(d.solution||'')}</textarea></div>
+    <p class="muted" style="margin:14px 0 0"><b>The answer window opens when the Cabinet session ends.</b> Your two answers above are saved on this laptop.</p>
+  </form>`;
+}
 function formHTML(p){
   if(G.role!=='team'||!S.canAnswer(p))return '';
+  if(p.k!=='answer')return prepHTML(p);
   const r=p.r,k=G.nation,d=LS.get(draftKey(r),{}),sub=(G.answers['r'+r]||{})[k];
   const v=sub||d;
   const radio=(name,opts)=>`<div class="opts">${opts.map((o,i)=>`<label class="opt"><input type="radio" name="${name}" value="${i}"${String(v[name])===String(i)?' checked':''}> <span>${esc(o)}</span></label>`).join('')}</div>`;
   const dl=DILEMMA[r][k];
   return `<form class="paper" id="answers" style="margin-top:6px">
     <h2 style="font-size:32px">${nm(k)}'s answers to crisis ${r+1}</h2>
-    <p class="muted">Facilitate first, then answer together. You can change and resubmit until the reveal; the last one counts.</p>
+    <p class="muted">Match the choices to what your Cabinet decided. You can change and resubmit until the reveal; the last one counts.</p>
     <div class="q"><div class="qt">1. Does ${nm(k)} back the joint motion?</div><div class="qs">${esc(ROUNDS[r].motion)}</div>${radio('motion',['We back it','We oppose it'])}</div>
     <div class="q"><div class="qt">2. Your first move</div><div class="qs">What does ${nm(k)} do in the first 72 hours?</div>${radio('move',MOVES[r].map(m=>m[0]))}</div>
     <div class="q"><div class="qt">3. Who do you turn to first?</div><div class="qs">If they also name you, it becomes a pact.</div>
@@ -257,7 +324,7 @@ function readForm(){
 }
 async function submitAnswers(){
   const p=S.phaseAt(elapsed());
-  if(!S.canAnswer(p)){toast('Answers are closed for this crisis.');return}
+  if(p.k!=='answer'){toast(p.k==='reveal'?'Answers are closed for this crisis.':'The answer window is not open yet.');return}
   const a=readForm();
   if(a.motion==null||a.move==null||a.dilemma==null){toast('Answer questions 1, 2 and 4 first.');return}
   if(!a.solution.trim()){toast('Write your solution in one sentence (question 6).');return}
@@ -284,7 +351,9 @@ function updateBoard(p){
     const c=row.querySelector('.chg');c.textContent=x.c>0?'+'+x.c:x.c===0?'·':String(x.c);c.className='chg '+(x.c>0?'up':x.c<0?'dn':'zero');
     if(G.role==='team')row.querySelector('.nm').style.textDecoration=x.k===G.nation?'underline':'none';
   });
-  $('#boardnote').textContent=p.k==='wait'?'Starting positions: the Week 9 results.':'Change since the Assembly opened beside each total.';
+  const hidden=p.k==='reveal'&&p.r===3;
+  rowsEl.style.visibility=hidden?'hidden':'visible';
+  $('#boardnote').textContent=hidden?'The final standings are revealed at the closing ceremony.':p.k==='wait'?'Starting positions: the Week 9 results.':'Change since the Assembly opened beside each total.';
   const r=p.r;
   $('#subs').innerHTML=(r>=0&&['news','cabinet','answer','reveal'].includes(p.k))?KEYS.map(k=>`<span class="${(G.answers['r'+r]||{})[k]?'in':''}">${nm(k)}</span>`).join(''):'';
 }
@@ -294,14 +363,15 @@ function refresh(dataChanged){
   if(!G.role||!$('#clock'))return;
   const el=elapsed(),p=S.phaseAt(el);
   const twist=p.k==='cabinet'&&el-p.s>=S.TWIST_AT;
-  const key=`${p.k}-${p.r}-${twist}`;
+  const key=`${p.k}-${p.r}-${twist}-${p.k==='cabinet'?facStep(p,el):''}`;
   if(key!==lastKey||dataChanged){
+    if(key!==lastKey&&lastKey&&p.k==='close'&&!lastKey.startsWith('close'))setTimeout(fanfare,(7*1.6+2.4)*1000);
     if(key!==lastKey&&lastKey){if(p.k==='reveal')fanfare();else{beep(660,.25);setTimeout(()=>beep(880,.35),260)}}
     lastKey=key;document.body.dataset.phase=p.k;
     $('#pname').textContent=(p.r>=0&&['news','cabinet','answer','reveal'].includes(p.k)?ROUNDS[p.r].name+' · ':'')+p.t;
     $('#steps').innerHTML=stepsHTML(p);
     $('#content').innerHTML=contentHTML(p);
-    const fk=G.role==='team'&&S.canAnswer(p)?'r'+p.r:'none';
+    const fk=G.role==='team'&&S.canAnswer(p)?(p.k==='answer'?'ans':'prep')+p.r:'none';
     if(fk!==formKey){formKey=fk;$('#formbox').innerHTML=formHTML(p)}
     else if(G.role==='team'&&fk!=='none'){const sub=(G.answers['r'+p.r]||{})[G.nation];const s=$('#substatus');if(s&&sub){s.textContent='Received by the Council. You can still change it.';s.className='status ok'}}
     updateBoard(p);
@@ -352,7 +422,7 @@ function renderPanel(){
       <p class="muted" style="font-size:13px">Leaving does not delete anything. This computer remembers the game, so you can continue it later.</p>
       <button class="small" data-act="leave">Leave this game</button></details>`;
 }
-async function setStart(start,speed){await update(ref(db,`games/${G.code}/config`),speed?{start,speed}:{start})}
+async function setStart(start,speed){G.config=Object.assign({},G.config,speed?{start,speed}:{start});refresh(true);await update(ref(db,`games/${G.code}/config`),speed?{start,speed}:{start})}
 async function panelAction(a){
   const c=G.config||{},sp=c.speed||1,el=elapsed();
   if(a==='start'){sound=true;beep(660,.2);await setStart(now(),1)}

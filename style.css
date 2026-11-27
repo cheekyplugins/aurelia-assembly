@@ -149,3 +149,43 @@ label{display:block;font-weight:700;margin:16px 0 6px}
 
 body[data-phase=reveal] .clock,body[data-phase=close] .clock,body[data-phase=end] .clock{font-size:clamp(56px,6vw,96px)}
 body[data-phase=reveal] .bar{margin-bottom:14px}
+
+/* rules and facilitator card */
+.howto h2{font-size:clamp(28px,3vw,44px);margin:6px 0 16px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.flow.three{grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 0}
+@media(max-width:700px){.flow,.flow.three{grid-template-columns:minmax(0,1fr)}}
+.flow div{background:rgba(244,239,228,.07);border-radius:10px;padding:14px;border:1px solid var(--line);display:flex;flex-direction:column;gap:2px;transition:background .4s,border-color .4s}
+.flow b{font-family:"EB Garamond",serif;font-size:30px;color:var(--gold2);line-height:1}
+.flow span{font-weight:700}
+.flow small{color:var(--mute);font-size:14px;line-height:1.35}
+.flow .nowstep{background:rgba(201,161,59,.22);border-color:var(--gold)}
+.flow .donestep{opacity:.45}
+.rulelist{margin:0;padding-left:22px;display:grid;gap:8px;font-size:17px}
+.rulelist b{color:var(--gold2)}
+.agenda{margin:12px 0 0;padding-left:22px;display:grid;gap:10px;font-size:18px}
+
+/* finale */
+body[data-phase=close] .live,body[data-phase=end] .live{grid-template-columns:minmax(0,1fr)}
+body[data-phase=close] aside,body[data-phase=end] aside{display:none}
+.finale{text-align:center;max-width:1100px;margin:0 auto}
+.finale h2{font-size:clamp(40px,5vw,72px);margin-top:6px}
+.ladder{display:grid;gap:8px;max-width:820px;margin:0 auto}
+.lad{display:grid;grid-template-columns:56px minmax(0,1fr) 70px 80px;align-items:center;gap:12px;background:var(--paper);color:var(--ink);border-radius:10px;padding:10px 18px;text-align:left;opacity:0;animation:rise .7s forwards}
+.lad.me{outline:3px solid var(--gold)}
+.lad .pos{font-family:"EB Garamond",serif;font-size:30px;font-weight:700;color:#8A90A0}
+.lad b{font-family:"EB Garamond",serif;font-size:28px}
+.lad .lt{font-family:"EB Garamond",serif;font-size:30px;font-weight:700;text-align:right}
+.lad .lc{font-weight:700;text-align:right}.lad .lc.up{color:#1F6B3A}.lad .lc.dn{color:#9C2B22}
+.winner{position:relative;margin:26px auto 0;max-width:820px;border-radius:16px;padding:34px 24px;background:linear-gradient(135deg,#C9A13B,#E2C36A 50%,#C9A13B);color:var(--navy);opacity:0;animation:crown 1.2s forwards;overflow:hidden}
+.winner .kick{color:var(--navy)}
+.winner h1{font-size:clamp(64px,9vw,130px);line-height:1}
+.winner .score{font-family:"EB Garamond",serif;font-size:56px;font-weight:700;line-height:1}
+.winner p{margin:6px 0 0;font-weight:700}
+@keyframes crown{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.06)}100%{opacity:1;transform:scale(1)}}
+.confetti i{position:absolute;top:-12px;width:10px;height:16px;border-radius:2px;opacity:0;animation:fall 2.8s ease-in forwards}
+@keyframes fall{0%{opacity:1;transform:translateY(0) rotate(0)}100%{opacity:0;transform:translateY(340px) rotate(540deg)}}
+.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:22px auto 0;max-width:1100px}
+.award{background:rgba(13,21,38,.7);border:1px solid var(--gold);border-radius:12px;padding:16px;opacity:0;animation:rise .7s forwards;display:flex;flex-direction:column;gap:4px}
+.award b{font-family:"EB Garamond",serif;font-size:28px}
+.award small{color:var(--mute)}
