@@ -7,7 +7,7 @@ export const NATIONS=[
 export const STATS=['Research','Prestige','Alliances','Infrastructure','Prosperity','Wellbeing'];
 export const SHORT=['Res','Pres','All','Infra','Pros','Well'];
 // Starting stats: the Week 10 results. The main screen can change them before play.
-export const BASE={larenne:[60,84,46,60,69,63],ostrenne:[60,65,62,67,38,82],isendra:[81,60,61,62,60,48],meridon:[41,63,83,62,59,62],voskira:[60,60,62,80,58,49],korvane:[60,46,61,80,59,58],amarel:[60,61,57,60,40,81],vantaro:[60,60,59,36,79,56]};
+export const BASE={larenne:[60,84,46,60,69,63],ostrenne:[60,63,62,67,38,82],isendra:[81,60,61,62,60,48],meridon:[41,63,83,62,59,62],voskira:[60,58,62,80,58,49],korvane:[60,44,61,80,59,58],amarel:[60,59,57,60,40,81],vantaro:[60,58,59,36,79,56]};
 
 export const ROUNDS=[
 {name:'The Long Dark',kind:'Energy collapse',
