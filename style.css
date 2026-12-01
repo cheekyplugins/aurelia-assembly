@@ -202,3 +202,17 @@ body[data-phase=close] aside,body[data-phase=end] aside{display:none}
 .rolltable{display:grid;grid-template-columns:auto auto 1fr;gap:6px 16px;align-items:baseline;margin-top:10px;font-size:17px}
 .rolltable span{font-weight:700}.rolltable .full{color:#7FCB95}.rolltable .alone{color:#F08A7E}
 .rolltable small{color:var(--mute)}
+
+/* learning slide */
+.learned{position:fixed;inset:0;z-index:60;background:linear-gradient(160deg,#16213A,#0D1526);color:var(--paper,#F4EFE4);overflow:auto;padding:4vh 5vw}
+.learned h1{font-size:clamp(44px,5.5vw,84px);margin:6px 0 22px}
+.closelearn{position:absolute;top:18px;right:22px;font-size:30px;line-height:1;padding:6px 14px}
+.lotiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media(max-width:900px){.lotiles{grid-template-columns:minmax(0,1fr)}}
+.lotiles div{border:1px solid var(--gold);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px;background:rgba(201,161,59,.08)}
+.lotiles b{font-family:"EB Garamond",serif;font-size:40px;color:var(--gold2);line-height:1}
+.lotiles span{font-weight:700;font-size:17px}
+.lotiles small{font-size:15px;line-height:1.4;color:#D9D4C8}
+.lessons{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:26px}
+@media(max-width:900px){.lessons{grid-template-columns:1fr}}
+.lessons ol{margin:8px 0 0;padding-left:22px;display:grid;gap:8px;font-size:clamp(16px,1.35vw,21px)}

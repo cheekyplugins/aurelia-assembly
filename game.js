@@ -236,6 +236,27 @@ function awardsData(list){
     ['The Empty Chair',top(empty),'Missed the most crises']
   ].filter(a=>a[1].length&&a[1].length<=2);
 }
+const LEARNED=[
+ ['LO4','Lead Innovation in Business','A new facilitator led every crisis: fifteen minutes, one clock, a twist at minute 8, and a decision the whole Cabinet had to own.'],
+ ['LO6','Critical Thinking and Decision-Making','You decided before you saw the options. Every choice traded one stat against another, under time pressure, and the next crisis showed you the cost.'],
+ ['LO5','Team Performance and Contribution','Each minister brought their own ministry’s facts. An empty seat cost points: a Cabinet only works when everyone turns up.'],
+ ['LO3','Manage Innovation Projects','Four crises in two hours, each built on the last. When the twist landed, the plan had to change, and the good Cabinets changed it fast.'],
+ ['LO7','Personal and Professional Growth','This was a rehearsal for Weeks 12 and 13: facilitating something you could not prepare for. Note what you would do differently.']
+];
+function learnedHTML(){
+  return `<div class="learned"><button class="closelearn" data-act="closelearn" aria-label="Close">×</button>
+  <div class="kick">The Assembly of the Coast · what you learned today</div>
+  <h1>Facilitation under pressure</h1>
+  <div class="lotiles">${LEARNED.map(([lo,t,d])=>`<div><b>${lo}</b><span>${t}</span><small>${d}</small></div>`).join('')}</div>
+  <div class="lessons"><div><span class="kick">Three things the coast taught us</span><ol>
+    <li><b>Nobody passes a motion alone.</b> Five nations were needed every time: coalitions beat good ideas.</li>
+    <li><b>A pact needs both sides.</b> Naming a friend did nothing unless they named you back.</li>
+    <li><b>Leaders attract rivals.</b> When one nation pulls ahead, the others start working together.</li></ol></div>
+  <div><span class="kick">For your Observation Note tonight</span><ol>
+    <li>Which crisis did your Cabinet facilitate best, and what did the facilitator do?</li>
+    <li>When the twist landed at minute 8, what did your Cabinet do with it?</li>
+    <li>One move you will use when you facilitate in Weeks 12 and 13.</li></ol></div></div></div>`;
+}
 function finaleHTML(animate){
   const st=S.standings(G.base,G.answers,G.manual,elapsed(),G.joined);
   const list=KEYS.map(k=>({k,t:S.total(st[k]),c:S.total(st[k])-S.total(G.base[k])})).sort((a,b)=>b.t-a.t||a.k.localeCompare(b.k));
@@ -249,7 +270,7 @@ function finaleHTML(animate){
     <div class="ladder">${ladder}</div>
     <div class="winner" style="animation-delay:${wd}s"><div class="confetti">${conf}</div><div class="kick">Leading the coast</div><h1>${nm(w.k)}</h1><div class="score">${w.t}</div><p>${w.c>0?'+':''}${w.c} since the Assembly opened</p></div>
     ${aw.length?`<div class="awards">${aw.map((a,i)=>`<div class="award" style="animation-delay:${animate?wd+2+i*0.6:0}s"><span class="kick">${esc(a[0])}</span><b>${a[1].map(nm).join(' and ')}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`:''}
-    <div class="card" style="margin-top:18px;animation:none">${ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<p style="margin:4px 0"><b>${esc(ROUNDS[r].name)}:</b> ${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.</p>`}).join('')}</div></div>`;
+    ${G.role==='host'?`<div class="btnrow" style="justify-content:center;margin-top:22px"><button data-act="learned">What did we learn today? →</button></div>`:''}<div class="card" style="margin-top:18px;animation:none">${ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<p style="margin:4px 0"><b>${esc(ROUNDS[r].name)}:</b> ${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.</p>`}).join('')}</div></div>`;
 }
 
 const MINISTRIES=['Discovery','Culture','Diplomacy','Operations','Enterprise','Society'];
@@ -496,6 +517,8 @@ async function panelAction(a){
   if(a==='showpins')showPins=true;
   if(a==='hidepins')showPins=false;
   if(a==='undo'){const ks=Object.keys(G.manual||{}).sort();if(ks.length)await remove(ref(db,`games/${G.code}/manual/${ks[ks.length-1]}`))}
+  if(a==='learned'){document.body.insertAdjacentHTML('beforeend',learnedHTML());return}
+  if(a==='closelearn'){document.querySelector('.learned')?.remove();return}
   if(a==='export'){download(`assembly-results-${G.code}.html`,reportHTML(),'text/html');return}
   if(a==='exportjson'){download(`assembly-data-${G.code}.json`,JSON.stringify({code:G.code,config:G.config,base:G.base,joined:Object.fromEntries(Object.entries(G.joined||{}).map(([k,v])=>[k,{roll:v.roll||null,at:v.at}])),answers:Object.fromEntries(Object.entries(G.answers||{}).map(([r,o])=>[r,Object.fromEntries(Object.entries(o||{}).map(([k,v])=>{const {pin,...rest}=v;return [k,rest]}))])),manual:G.manual},null,2),'application/json');return}
   if(a==='leave'){panelOpen=false;$('#panel')?.remove();$('#drawer')?.remove();leave();return}
