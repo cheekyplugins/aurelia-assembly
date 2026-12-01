@@ -388,7 +388,7 @@ function updateBoard(p){
   });
   const hidden=p.k==='reveal'&&p.r===3;
   rowsEl.style.visibility=hidden?'hidden':'visible';
-  $('#boardnote').textContent=hidden?'The final standings are revealed at the closing ceremony.':p.k==='wait'?'Starting positions: the Week 10 results.':'Change since the Assembly opened beside each total.';
+  $('#boardnote').textContent=hidden?'The final standings are revealed at the closing ceremony.':p.k==='wait'?'Starting positions: the results of the last Assembly (1 Dec).':'Change since the Assembly opened beside each total.';
   const r=p.r;
   $('#subs').innerHTML=(r>=0&&['news','cabinet','answer','reveal'].includes(p.k))?KEYS.map(k=>`<span class="${(G.answers['r'+r]||{})[k]?'in':''}">${nm(k)}</span>`).join(''):'';
 }
@@ -497,7 +497,7 @@ function renderPanel(){
     <select id="adjnation"><option value="">Choose a nation</option>${KEYS.map(k=>`<option value="${k}"${openAdjust===k?' selected':''}>${nm(k)}</option>`).join('')}</select>
     ${openAdjust?`<div class="adjust" style="margin-top:8px">${STATS.map((s,i)=>`<div><span>${SHORT[i]} ${st[openAdjust][i]}</span><span><button class="small" data-adj="${i},-1" aria-label="${s} down">−</button><button class="small" data-adj="${i},1" aria-label="${s} up">+</button></span></div>`).join('')}</div>`:''}
     <div class="btnrow" style="margin-top:8px"><button class="small" data-act="undo"${Object.keys(G.manual||{}).length?'':' disabled'}>Undo last hand change</button></div>
-    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Starting stats</summary><p class="muted" style="font-size:13px">Loaded with the Week 10 results. Change any number before you start.</p>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Starting stats</summary><p class="muted" style="font-size:13px">Loaded with the results of the last Assembly (1 Dec). Change any number before you start.</p>
       <div class="statgrid"><span></span>${SHORT.map(s=>`<b>${s}</b>`).join('')}${KEYS.map(k=>`<span>${nm(k)}</span>${(G.base[k]||[]).map((v,i)=>`<input aria-label="${nm(k)} ${STATS[i]}" data-base="${k},${i}" value="${v}" inputmode="numeric">`).join('')}`).join('')}</div></details>
     <h3>Results</h3><p class="muted" style="font-size:13px">Every nation’s answers, each stat change and the reason for it. Open it and print to PDF.</p>
     <div class="btnrow"><button class="small" data-act="export">Download results report</button><button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="exportjson">Raw data</button></div>

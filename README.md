@@ -18,7 +18,7 @@ A timed crisis game for the F2i Great Game of Aurelia (Inholland, Business Innov
 - `data.js`: all the text, crises, questions, and what each answer does to the stats. Effects are written like `"well:2 pros:-1"`.
 - `sim.js`: the scoring rules (a motion passes with five votes; mutual picks make a pact; an empty chair costs Prestige and Wellbeing).
 - `game.js`: the screens and the live link. `style.css`: the look.
-- Starting stats are the Week 10 results. They can also be edited on the main screen before you start.
+- Starting stats are the results of the last Assembly (1 Dec). They can also be edited on the main screen before you start.
 
 ## Firebase
 
