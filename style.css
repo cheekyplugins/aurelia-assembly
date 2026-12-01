@@ -189,3 +189,16 @@ body[data-phase=close] aside,body[data-phase=end] aside{display:none}
 .award{background:rgba(13,21,38,.7);border:1px solid var(--gold);border-radius:12px;padding:16px;opacity:0;animation:rise .7s forwards;display:flex;flex-direction:column;gap:4px}
 .award b{font-family:"EB Garamond",serif;font-size:28px}
 .award small{color:var(--mute)}
+
+/* roll call */
+.rollcall h2{font-size:clamp(26px,2.6vw,38px);margin:6px 0 8px}
+.rollgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+@media(max-width:700px){.rollgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rollgrid label{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:rgba(178,58,47,.14)}
+.rollgrid label.here{background:rgba(31,107,58,.28);border-color:#3D8B57}
+.rollgrid input{position:absolute;opacity:0;pointer-events:none}
+.rollgrid label:focus-within{outline:2px solid var(--gold)}
+.rollgrid b{font-size:18px}.rollgrid small{color:var(--mute)}
+.rolltable{display:grid;grid-template-columns:auto auto 1fr;gap:6px 16px;align-items:baseline;margin-top:10px;font-size:17px}
+.rolltable span{font-weight:700}.rolltable .full{color:#7FCB95}.rolltable .alone{color:#F08A7E}
+.rolltable small{color:var(--mute)}

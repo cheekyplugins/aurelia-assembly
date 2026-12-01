@@ -137,7 +137,7 @@ async function enterTeam(code,nation,pin,silent){
     const cfg=await get(ref(db,`games/${code}/config`));
     if(!cfg.exists()){if(silent){LS.del('team');return joinScreen()}return msg('No game with that code. Check the main screen.')}
     try{const p=await get(ref(db,`games/${code}/pins/${nation}`));if(p.exists()&&String(p.val())!==pin){if(silent){LS.del('team');return joinScreen()}return msg('That PIN is not right for '+nm(nation)+'.')}}catch(e){/* PINs are hidden once the security rules are on; the write below checks it */}
-    await set(ref(db,`games/${code}/joined/${nation}`),{pin,at:serverTimestamp()});
+    await update(ref(db,`games/${code}/joined/${nation}`),{pin,at:serverTimestamp()});
   }catch(e){if(silent){LS.del('team');return joinScreen()}return msg('That PIN is not right for '+nm(nation)+', or the game is closed.')}
   LS.set('team',{code,nation,pin});LS.set('lastjoin',{code,nation});
   Object.assign(G,{role:'team',code,nation,pin});sound=false;
@@ -205,6 +205,7 @@ function rulesHTML(){
     <li><b>Five decisions each time:</b> back or oppose the joint motion, your first move, who you turn to, your own dilemma, and your solution in one sentence.</li>
     <li><b>The joint motion needs five nations.</b> Name a nation that names you back and it becomes a pact.</li>
     <li><b>Nobody tells you what an answer does to your stats</b> until the reveal. Each crisis carries the consequences of the last.</li>
+    <li><b>Empty seats cost points.</b> Tick who is here before crisis 1 breaks. Every missing minister costs their ministry’s stat −2.</li>
     <li><b>No answer, no seat.</b> A Cabinet that submits nothing leaves an empty chair, and the whole coast sees it.</li>
   </ol></div>`;
 }
@@ -236,7 +237,7 @@ function awardsData(list){
   ].filter(a=>a[1].length&&a[1].length<=2);
 }
 function finaleHTML(animate){
-  const st=S.standings(G.base,G.answers,G.manual,elapsed());
+  const st=S.standings(G.base,G.answers,G.manual,elapsed(),G.joined);
   const list=KEYS.map(k=>({k,t:S.total(st[k]),c:S.total(st[k])-S.total(G.base[k])})).sort((a,b)=>b.t-a.t||a.k.localeCompare(b.k));
   const STEP=1.6,d=i=>animate?i*STEP:0;
   const ladder=list.slice(1).reverse().map((x,i)=>{const pos=8-i;return `<div class="lad${G.role==='team'&&x.k===G.nation?' me':''}" style="animation-delay:${d(i)}s"><span class="pos">${pos}</span><b>${nm(x.k)}</b><span class="lc ${x.c>0?'up':x.c<0?'dn':''}">${x.c>0?'+':''}${x.c}</span><span class="lt">${x.t}</span></div>`}).join('');
@@ -251,6 +252,19 @@ function finaleHTML(animate){
     <div class="card" style="margin-top:18px;animation:none">${ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<p style="margin:4px 0"><b>${esc(ROUNDS[r].name)}:</b> ${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.</p>`}).join('')}</div></div>`;
 }
 
+const MINISTRIES=['Discovery','Culture','Diplomacy','Operations','Enterprise','Society'];
+function rollTeamHTML(){
+  const r=S.rollOf(G.joined,G.nation),n=r.filter(Boolean).length;
+  return `<div class="card rollcall"><span class="kick">Roll call: before crisis 1 breaks</span><h2>Who is here for ${nm(G.nation)}?</h2>
+  <p>Tick every minister who is in the room. <b>Each empty seat costs its ministry’s stat ${S.ROLL_PENALTY} points</b> when the first crisis breaks: no Diplomacy minister, Alliances −${S.ROLL_PENALTY}; no Society minister, Wellbeing −${S.ROLL_PENALTY}. The roll call is shown on the main screen.</p>
+  <div class="rollgrid">${MINISTRIES.map((m,i)=>`<label class="${r[i]?'here':''}"><input type="checkbox" data-roll="${i}"${r[i]?' checked':''}><b>${m}</b><small>${STATS[i]}</small></label>`).join('')}</div>
+  <p class="muted" style="margin:10px 0 0">${n} of 6 here. ${n===6?'A full Cabinet: no penalty.':`Penalty if nobody else arrives: −${(6-n)*S.ROLL_PENALTY}.`}</p></div>`;
+}
+function rollHostHTML(){
+  return `<div class="card"><span class="kick">Roll call: each empty seat costs its ministry’s stat −${S.ROLL_PENALTY} when crisis 1 breaks</span>
+  <div class="rolltable">${KEYS.map(k=>{const r=S.rollOf(G.joined,k),n=r.filter(Boolean).length;return `<b>${nm(k)}</b><span class="${n===6?'full':n<=1?'alone':''}">${n} of 6</span><small>${n===6?'Full Cabinet':r.map((h,i)=>h?'':SHORT[i]).filter(Boolean).map(s=>s+' −'+S.ROLL_PENALTY).join(' · ')}</small>`}).join('')}</div></div>`;
+}
+
 function contentHTML(p){
   const host=G.role==='host';
   if(p.k==='wait'){
@@ -258,12 +272,12 @@ function contentHTML(p){
       const joined=KEYS.filter(k=>G.joined[k]);
       return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div>
         <div class="tiles">${NATIONS.map(n=>`<div class="tile ${G.joined[n.k]?'on':''}"><b>${n.n}</b><span class="muted">${G.joined[n.k]?'Seated':'Waiting'}</span></div>`).join('')}</div>
-        <p class="muted" style="margin-top:16px">${joined.length} of 8 Cabinets seated. Open the teacher controls (bottom right) to see the PINs and start the clock.</p>`+rulesHTML();
+        <p class="muted" style="margin-top:16px">${joined.length} of 8 Cabinets seated. Open the teacher controls (bottom right) to see the PINs and start the clock.</p>`+rollHostHTML()+rulesHTML();
     }
-    return `<div class="card news"><span class="kick">You are seated</span><h2>${nm(G.nation)} has taken its seat</h2><p>Wait for the High Council to start the clock. Keep this page open: your briefings and questions will appear here.</p></div>`+rulesHTML();
+    return `<div class="card news"><span class="kick">You are seated</span><h2>${nm(G.nation)} has taken its seat</h2><p>Wait for the High Council to start the clock. Keep this page open: your briefings and questions will appear here.</p></div>`+rollTeamHTML()+rulesHTML();
   }
   if(p.k==='open'){
-    return `<div class="card news"><span class="kick">The Assembly is in session</span><h2>Choose your first facilitator now</h2><p>The first crisis breaks in a few minutes. Before it does, every Cabinet decides who facilitates crisis 1, and who will take crises 2, 3 and 4. Nobody facilitates twice.</p></div>`+rulesHTML()+(host?'':`<div class="brief"><h3>${nm(G.nation)}: decide now</h3><p style="margin:0">Who facilitates each of the four crises?</p></div>`);
+    return `<div class="card news"><span class="kick">The Assembly is in session</span><h2>Choose your first facilitator now</h2><p>The first crisis breaks in a few minutes. Before it does, every Cabinet decides who facilitates crisis 1, and who will take crises 2, 3 and 4. Nobody facilitates twice.</p></div>`+(host?rollHostHTML():rollTeamHTML())+rulesHTML()+(host?'':`<div class="brief"><h3>${nm(G.nation)}: decide now</h3><p style="margin:0">Who facilitates each of the four crises?</p></div>`);
   }
   if(p.k==='close'||p.k==='end')return finaleHTML(p.k==='close');
   if(p.k==='reveal'){
@@ -338,7 +352,7 @@ async function submitAnswers(){
 // ---------- standings board (rows move smoothly when the order changes)
 function updateBoard(p){
   const rowsEl=$('#rows');if(!rowsEl)return;
-  const el=elapsed(),st=S.standings(G.base,G.answers,G.manual,el);
+  const el=elapsed(),st=S.standings(G.base,G.answers,G.manual,el,G.joined);
   const list=KEYS.map(k=>({k,t:S.total(st[k]),c:S.total(st[k])-S.total(G.base[k])})).sort((a,b)=>b.t-a.t||a.k.localeCompare(b.k));
   const mx=Math.max(...list.map(x=>x.t)),mn=Math.min(...list.map(x=>x.t))-12;
   list.forEach((x,i)=>{
@@ -404,7 +418,7 @@ function ensurePanelButton(){
 function renderPanel(){
   const pn=$('#panel');if(!pn)return;
   const el=elapsed(),p=S.phaseAt(el),started=G.config&&G.config.start;
-  const st=S.standings(G.base,G.answers,G.manual,el);
+  const st=S.standings(G.base,G.answers,G.manual,el,G.joined);
   pn.innerHTML=`<h3 style="margin-top:0">The clock</h3>
     ${started?`<div class="btnrow"><button class="small" data-act="plus">+1 minute</button><button class="small" data-act="minus">−1 minute</button><button class="small" data-act="next">Skip to next stage</button></div>
       <p class="muted" style="font-size:14px">Now: ${esc(p.t)}${p.r>=0&&p.k!=='close'?', crisis '+(p.r+1):''}. ${G.config.speed>1?'Preview speed: 20×.':''}</p>`
@@ -457,6 +471,11 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='adjnation'){openAdjust=e.target.value||null;renderPanel();return}
+  if(e.target.dataset.roll!==undefined&&G.role==='team'){
+    if(elapsed()>=S.ROLL_AT){toast('The roll call closed when crisis 1 broke. Ask the High Council.');refresh(true);return}
+    const r=S.rollOf(G.joined,G.nation);r[+e.target.dataset.roll]=e.target.checked;
+    G.joined=Object.assign({},G.joined,{[G.nation]:Object.assign({},G.joined[G.nation],{roll:r})});refresh(true);
+    update(ref(db,`games/${G.code}/joined/${G.nation}`),{pin:G.pin,roll:r}).catch(err=>toast(err.message));return}
   const b=e.target.dataset.base;
   if(b){const[k,i]=b.split(',');const v=parseInt(e.target.value,10);if(!isNaN(v))set(ref(db,`games/${G.code}/base/${k}/${i}`),v).catch(err=>toast(err.message))}
 });

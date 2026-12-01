@@ -63,8 +63,13 @@ export function roundResult(r,answers){
   return {r,passed,back,opp,got,fx,per,mutual,noms};
 }
 
-export function standings(base,allAnswers,manual,el){
+// Roll call: every empty ministry costs its own stat, once, when crisis 1 breaks.
+export const ROLL_AT=PHASES.find(p=>p.k==='news'&&p.r===0).s;
+export const ROLL_PENALTY=2;
+export const rollOf=(joined,k)=>{const r=joined&&joined[k]&&joined[k].roll;return [0,1,2,3,4,5].map(i=>!!(r&&r[i]))};
+export function standings(base,allAnswers,manual,el,joined){
   const v={};KEYS.forEach(k=>v[k]=(base&&base[k]?base[k]:[60,60,60,60,60,60]).map(Number));
+  if(el>=ROLL_AT)KEYS.forEach(k=>rollOf(joined,k).forEach((here,i)=>{if(!here)v[k][i]-=ROLL_PENALTY}));
   ROUNDS.forEach((_,r)=>{if(el>=revealStart(r))roundResult(r,(allAnswers||{})['r'+r]).fx.forEach(f=>v[f.k][f.i]+=f.v)});
   Object.values(manual||{}).forEach(m=>{if(v[m.k]&&m.i>=0&&m.i<6)v[m.k][m.i]+=Number(m.v)||0});
   return v;
