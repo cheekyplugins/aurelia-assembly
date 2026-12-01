@@ -415,6 +415,52 @@ function ensurePanelButton(){
   b.innerHTML='<button id="togglepanel">Teacher controls</button>';document.body.appendChild(b);
   const p=document.createElement('div');p.className='panel paper hide';p.id='panel';document.body.appendChild(p);
 }
+// ---------- results report (teacher download)
+function reportHTML(){
+  const el=elapsed(),st=S.standings(G.base,G.answers,G.manual,el,G.joined);
+  const T=k=>S.total(st[k]),B=k=>S.total(G.base[k]);
+  const rank=KEYS.slice().sort((a,b)=>T(b)-T(a)||a.localeCompare(b));
+  const sg=v=>(v>0?'+':'')+v;
+  const MIN=['Discovery','Culture','Diplomacy','Operations','Enterprise','Society'];
+  const R=ROUNDS.map((_,r)=>S.roundResult(r,G.answers['r'+r]));
+  const css=`body{font:15px/1.5 Georgia,serif;color:#16213A;max-width:900px;margin:30px auto;padding:0 20px}h1{font-size:34px;margin:0}h2{margin-top:34px;border-bottom:2px solid #C9A13B;padding-bottom:4px}h3{margin:22px 0 4px}table{border-collapse:collapse;width:100%;margin:8px 0;font-family:Arial,sans-serif;font-size:13px}td,th{border:1px solid #ccc;padding:5px 7px;text-align:left;vertical-align:top}th{background:#16213A;color:#fff}.up{color:#1F6B3A;font-weight:bold}.dn{color:#9C2B22;font-weight:bold}.nation{page-break-before:always}.muted{color:#666}blockquote{margin:6px 0;padding:6px 12px;border-left:3px solid #C9A13B;background:#F7F2E6}`;
+  let h=`<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><title>Assembly of the Coast — results, game ${esc(G.code)}</title><style>${css}</style></head><body>
+  <p class="muted">By order of the High Council of Aurelia · game ${esc(G.code)} · exported ${new Date().toLocaleString('en-GB')}</p>
+  <h1>The Assembly of the Coast: results</h1>
+  <h2>Final standings</h2><table><tr><th>#</th><th>Nation</th><th>Start</th><th>Change</th><th>Final</th>${SHORT.map(s=>`<th>${s}</th>`).join('')}</tr>
+  ${rank.map((k,i)=>`<tr><td>${i+1}</td><td><b>${nm(k)}</b></td><td>${B(k)}</td><td class="${T(k)>B(k)?'up':'dn'}">${sg(T(k)-B(k))}</td><td><b>${T(k)}</b></td>${st[k].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table>
+  <h2>The four joint motions</h2><table><tr><th>Crisis</th><th>Motion</th><th>Result</th><th>Backed by</th><th>Opposed by</th></tr>
+  ${R.filter((_,r)=>el>=S.revealStart(r)).map((x,r)=>`<tr><td>${esc(ROUNDS[r].name)}</td><td>${esc(ROUNDS[r].motion.split(':')[0])}</td><td><b>${x.passed?'Passed':'Failed'}</b> (${x.back.length}–${x.opp.length})</td><td>${x.back.map(nm).join(', ')||'—'}</td><td>${x.opp.map(nm).join(', ')||'—'}</td></tr>`).join('')}</table>`;
+  rank.forEach(k=>{
+    const roll=S.rollOf(G.joined,k),here=roll.filter(Boolean).length;
+    h+=`<div class="nation"><h2>${nm(k)}: ${B(k)} → ${T(k)} (${sg(T(k)-B(k))})</h2>
+    <h3>Roll call</h3><p>${here} of 6 ministers present. ${here===6?'A full Cabinet: no penalty.':'Empty seats: '+roll.map((x,i)=>x?'':`${MIN[i]} (${STATS[i]} −${S.ROLL_PENALTY})`).filter(Boolean).join(', ')+'.'}</p>`;
+    ROUNDS.forEach((rd,r)=>{
+      if(el<S.revealStart(r))return;
+      const a=(G.answers['r'+r]||{})[k],x=R[r],per=x.per[k];
+      h+=`<h3>Crisis ${r+1}: ${esc(rd.name)} <span class="${per.net>0?'up':per.net<0?'dn':''}">${sg(per.net)}</span></h3>`;
+      if(!a){h+=`<p><b>No answer submitted: an empty chair.</b></p>`}
+      else{
+        const mv=MOVES[r][a.move],dl=DILEMMA[r][k],dc=dl&&dl[1][a.dilemma];
+        h+=`<table><tr><th style="width:30%">Decision</th><th>What ${nm(k)} chose</th></tr>
+        <tr><td>Facilitator</td><td>${esc(a.fac||'not named')}</td></tr>
+        <tr><td>Joint motion</td><td>${a.motion===0?'Backed':'Opposed'} (${x.passed?'it passed':'it failed'})</td></tr>
+        <tr><td>First move</td><td>${mv?esc(mv[0]):'—'}</td></tr>
+        <tr><td>Turned to</td><td>${a.partner?nm(a.partner)+(x.mutual.some(p=>p.includes(k)&&p.includes(a.partner))?' (named you back: a pact)':''):'nobody'}</td></tr>
+        <tr><td>Dilemma: ${esc(dl?dl[0]:'')}</td><td>${dc?esc(dc[0]):'—'}</td></tr></table>
+        ${a.solution?`<blockquote>“${esc(a.solution)}”</blockquote>`:''}`;
+      }
+      h+=per.changes.length?`<table><tr><th style="width:18%">Stat</th><th style="width:10%">Change</th><th>Why</th></tr>${per.changes.map(c=>`<tr><td>${STATS[c.i]}</td><td class="${c.v>0?'up':'dn'}">${sg(c.v)}</td><td>${esc(c.why)}</td></tr>`).join('')}</table>`:'<p class="muted">No change to the stats.</p>';
+    });
+    const man=Object.values(G.manual||{}).filter(m=>m.k===k);
+    if(man.length)h+=`<h3>Changes by the High Council</h3><p>${man.map(m=>`${STATS[m.i]} ${sg(m.v)}`).join(', ')}</p>`;
+    h+=`</div>`;
+  });
+  return h+`</body></html>`;
+}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+
+
 function renderPanel(){
   const pn=$('#panel');if(!pn)return;
   const el=elapsed(),p=S.phaseAt(el),started=G.config&&G.config.start;
@@ -432,6 +478,8 @@ function renderPanel(){
     <div class="btnrow" style="margin-top:8px"><button class="small" data-act="undo"${Object.keys(G.manual||{}).length?'':' disabled'}>Undo last hand change</button></div>
     <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Starting stats</summary><p class="muted" style="font-size:13px">Loaded with the Week 10 results. Change any number before you start.</p>
       <div class="statgrid"><span></span>${SHORT.map(s=>`<b>${s}</b>`).join('')}${KEYS.map(k=>`<span>${nm(k)}</span>${(G.base[k]||[]).map((v,i)=>`<input aria-label="${nm(k)} ${STATS[i]}" data-base="${k},${i}" value="${v}" inputmode="numeric">`).join('')}`).join('')}</div></details>
+    <h3>Results</h3><p class="muted" style="font-size:13px">Every nation’s answers, each stat change and the reason for it. Open it and print to PDF.</p>
+    <div class="btnrow"><button class="small" data-act="export">Download results report</button><button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="exportjson">Raw data</button></div>
     <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Finish</summary>
       <p class="muted" style="font-size:13px">Leaving does not delete anything. This computer remembers the game, so you can continue it later.</p>
       <button class="small" data-act="leave">Leave this game</button></details>`;
@@ -448,6 +496,8 @@ async function panelAction(a){
   if(a==='showpins')showPins=true;
   if(a==='hidepins')showPins=false;
   if(a==='undo'){const ks=Object.keys(G.manual||{}).sort();if(ks.length)await remove(ref(db,`games/${G.code}/manual/${ks[ks.length-1]}`))}
+  if(a==='export'){download(`assembly-results-${G.code}.html`,reportHTML(),'text/html');return}
+  if(a==='exportjson'){download(`assembly-data-${G.code}.json`,JSON.stringify({code:G.code,config:G.config,base:G.base,joined:Object.fromEntries(Object.entries(G.joined||{}).map(([k,v])=>[k,{roll:v.roll||null,at:v.at}])),answers:Object.fromEntries(Object.entries(G.answers||{}).map(([r,o])=>[r,Object.fromEntries(Object.entries(o||{}).map(([k,v])=>{const {pin,...rest}=v;return [k,rest]}))])),manual:G.manual},null,2),'application/json');return}
   if(a==='leave'){panelOpen=false;$('#panel')?.remove();$('#drawer')?.remove();leave();return}
   renderPanel();
 }
