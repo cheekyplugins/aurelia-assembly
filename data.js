@@ -6,96 +6,103 @@ export const NATIONS=[
  {k:'amarel',n:'Amarel',t:'The Healers'},{k:'vantaro',n:'Vantaro',t:'The Visionaries'}];
 export const STATS=['Research','Prestige','Alliances','Infrastructure','Prosperity','Wellbeing'];
 export const SHORT=['Res','Pres','All','Infra','Pros','Well'];
-// Starting stats: the Assembly of the Coast results, 1 December. The main screen can change them before play.
+// Week 12. Starting stats: the Assembly of the Coast results, 1 December, with the Council's corrections. The main screen can change them before play.
 export const BASE={larenne:[61,93,62,61,66,62],ostrenne:[60,65,66,70,33,85],isendra:[82,65,67,65,60,57],meridon:[41,66,96,65,58,62],voskira:[58,61,68,77,63,47],korvane:[61,50,71,81,57,61],amarel:[60,64,62,64,32,88],vantaro:[61,65,67,47,72,62]};
 
+export const WEEK='Week 12';
 export const ROUNDS=[
-{name:'The Long Dark',kind:'Energy collapse',
- news:"Midwinter. Vantaro's grid collapses under the cold, and the shared lines drag Larenne and Korvane into brownouts with it. Meridon's batteries hold four days. Voskira has power to spare on its plateau, and no line to carry it south.",
- motion:"The Coastal Grid Compact: every nation connects to one shared grid within nine months, paying in proportion to its yearly allocation. Power is traded at a price the Assembly sets.",
- pass:"Every signer: Alliances +1. If Vantaro and Voskira both sign: Vantaro Infrastructure +3, Voskira Prosperity +2.",
- fail:"Vantaro Infrastructure −2 and Wellbeing −2. Larenne and Korvane Infrastructure −1.",
- twist:"A fuel tanker has sunk outside Ostrenne's port. Generator diesel now costs three times as much, everywhere on the coast.",
- b:{larenne:"Your kilns and workshops stop when the power does, two weeks before the Craft Exchange's Phase 2 launch.",ostrenne:"Your port holds the coast's fuel tankers, and your 4G network keeps everyone talking, as long as it stays powered.",isendra:"Your new hubs have solar roofs: the only lit community centres on the coast. People are walking in from the dark.",meridon:"Your battery carries you for four days, or a neighbour for one. Your interconnector with Voskira is still unsigned.",voskira:"You hold power you cannot use at night, and a neighbour who will pay anything. Set the price, or set the example?",korvane:"Your factories stop when the lights do, and 6,000 of your workers are in Isendra.",amarel:"Your wind masts say the wind is good. You have no turbines yet. Students are revising by candlelight.",vantaro:"Your hospitals run on generators with 72 hours of fuel. You have the biggest treasury on the coast and the weakest grid."}},
-{name:'The Surge',kind:'Climate disaster',
- news:"A storm surge breaks over the southern coast. Amarel's old port and Isendra's harbour districts are under water, sea defences built by the empire have failed, and 40,000 people need a dry bed in their own country tonight.",
- motion:"The Aurelian Rebuilding Fund: every nation pays 1% of its yearly allocation into a shared fund that rebuilds flooded ports and sea defences, worst hit first.",
- pass:"Amarel and Isendra: Wellbeing +3, Infrastructure +1. Every payer: Alliances +1, Prosperity −1.",
- fail:"Amarel and Isendra: Wellbeing −3. Every other nation: Prestige −1.",
- twist:"A second surge is forecast in 72 hours. Whatever you were planning, you now have half the time to do it.",
- b:{larenne:"Your workshops are inland and dry. You have craftspeople who can rebuild, and an Exchange that needs customers who can still pay.",ostrenne:"Your hospitals are the best on the coast, and your port is the nearest dry harbour to the flood.",isendra:"15,000 of your citizens have lost their homes. Your 700 newest flats are dry, and Korvane workers live in them.",meridon:"Your traders' ships could carry supplies south today. Your own port families still have nowhere to live.",voskira:"Your renovated homes stood up to the storm, and your builders know how to repair houses at speed.",korvane:"Every nation wants your construction crews, and some of your own workers are in the flood zone.",amarel:"Your old port is under water and the heritage dig is a lake. 25,000 of your citizens need dry beds this week.",vantaro:"You are untouched, and every nation in the room is looking at your treasury."}},
-{name:'The Silent Week',kind:'Digital blackout',
- news:"A faulty software update spreads across the coast's networks overnight. Payments stop. Ostrenne's 4G network goes dark, Larenne's Exchange cannot settle a single sale, and Meridon's ships sit in port with no paperwork. Nobody did it on purpose. Nobody can fix it alone.",
- motion:"The Coastal Digital Charter: one shared emergency response team, backup systems in every nation, and no nation's networks relying on a single supplier.",
- pass:"Every signer: Infrastructure +1, Alliances +1. If Ostrenne leads the team: Ostrenne Prestige +2.",
- fail:"Larenne and Meridon: Prosperity −2. Ostrenne: Prestige −2.",
- twist:"The fault has been traced to one supplier, and every one of your own ministries bought from it. Your fix has to start at home.",
- b:{larenne:"The Exchange cannot settle a sale and makers are not being paid. Your new unions want to know who covers their wages.",ostrenne:"Your 4G network is dark, and the whole coast relied on it. Your reputation for steady hands is on the line.",isendra:"Your researchers think they can trace the fault, if other nations will share their system logs.",meridon:"Ships sit in port without paperwork. Every day costs your traders money and your partners' patience.",voskira:"Your solar farms run on software too. The power you hoped to sell has just gone blind.",korvane:"Your new broadcast studio is the only station still on air. What will you broadcast, and for whom?",amarel:"Student finance payments have stopped and your hospitals are back on paper records.",vantaro:"You have the money to buy a fix. Nobody is selling one."}},
-{name:'The Mint Crash',kind:'Currency crash · final round',
- news:"The Old Mint, which still strikes the coast's shared currency, admits it has been printing more Aurelian dollars than it can back. Overnight the A$ loses a third of its value against the outside world. Imports cost more, savings are worth less, and every treasury on the coast has just shrunk.",
- motion:"The Aurelian Union: the eight nations take joint control of the Old Mint through a shared central bank, with one seat each and one voice to the outside world.",
- pass:"Every signer: Alliances +3, Prosperity +2. Korvane: Prestige +2 (the Union was its idea).",
- fail:"Every nation: Prosperity −2. Vantaro, holding the most, Prosperity −3.",
- twist:"A rumour runs along the coast: one nation is quietly moving its treasury out of A$. The Council will not say which. Every delegate will be asked: is it you?",
- b:{larenne:"Your craft sells abroad in A$, so the crash makes your goods cheap for foreign buyers. Good news, for now.",ostrenne:"Low risk was always your rule. Your treasury is one of the smallest on the coast, and it has just shrunk by a third.",isendra:"Your scientists import their equipment. Every order now costs half as much again.",meridon:"You trade with everyone. A coast without a currency it trusts is a coast that cannot trade.",voskira:"You could sell power to the outside world and be paid in a currency that held its value.",korvane:"The Aurelian Union was your idea. This is the moment it either happens or dies.",amarel:"Your student grants are paid in A$ and are now worth a third less. The students have noticed.",vantaro:"Your treasury is the biggest on the coast, so you have lost the most. Some of your ministers want to move it out of A$."}}
+{name:'The Dry Season',kind:'Drought',
+ news:"Eleven weeks without rain. Reservoirs across the coast stand at a third. Voskira's plateau springs are failing, Korvane's factories need water to run, Amarel's farms have turned brown and Meridon's port city has running water two hours a day. Only Isendra's mountain reservoirs are still full.",
+ motion:"The Aurelian Water Accord: every reservoir on the coast is shared through the Aurelian Union for the next nine months, and water is rationed by need, not by border.",
+ pass:"Every signer: Alliances +1, Wellbeing +1. If Isendra signs: Isendra Prestige +2.",
+ fail:"Amarel and Meridon: Wellbeing −2. Korvane and Voskira: Prosperity −2. Isendra: Alliances −1.",
+ twist:"A heatwave: 41 degrees for five days. Water use doubles overnight, and hospitals are filling up.",
+ b:{larenne:"Your kilns need water to cool and your craftspeople need it to work clay. The Exchange's summer fair opens in three weeks.",ostrenne:"Your hospitals are the best on the coast and they run on water. Your solar farms keep the pumps turning, for now.",isendra:"Your mountain reservoirs are full: the only full ones on the coast. Every nation in the room knows it.",meridon:"Your port city has taps for two hours a day. Ships still need fresh water to sail, and your trade runs on ships.",voskira:"Your plateau springs are failing. Solar farms do not need water, but your people do.",korvane:"Your factories cool their machines with river water, and the river is a trickle. 6,000 of your workers may soon have nothing to do.",amarel:"Your farms are brown and your wells are low. You have the coast's best doctors, and you will need them in the heat.",vantaro:"Your treasury could pay for water from abroad. Your citizens are already asking why the fountains are dry."}},
+{name:'The Great Stoppage',kind:'Coast-wide strike',
+ news:"The Mint Crash cut real wages by a third. This morning dockers in Meridon, drivers in Korvane and nurses in Amarel walked out together, and the strike is spreading along the coast road. Shelves are emptying. The new unions want one thing: wages that keep up with prices.",
+ motion:"The Coastal Fair Wage Pact: every nation raises its minimum wage in line with prices, paid for through the Aurelian Union, and no nation undercuts another's wages to steal its trade.",
+ pass:"Every signer: Wellbeing +2, Prosperity −1. If Larenne signs: Larenne Prestige +1.",
+ fail:"Every nation: Wellbeing −1. Meridon: Prosperity −2, the port is shut. Amarel: Wellbeing −1 more, the nurses stay out.",
+ twist:"The strikers have occupied the Old Mint. They will leave when the Assembly announces a deal, and not before.",
+ b:{larenne:"Your craft unions are the oldest on the coast and they have not walked out, yet. Everyone is watching what you pay them.",ostrenne:"Your nurses have stayed at work. Your 4G network is carrying every union's messages up and down the coast.",isendra:"Your hub staff and bus drivers want what the dockers want. Your research budget is the obvious place to find the money.",meridon:"Your dockers started this. Your port is shut and every hour costs your traders money.",voskira:"Your teachers already won their 8% rise. Other nations' workers are asking why they cannot have the same.",korvane:"Your drivers are out and your crews are idle. Some employers want to hire strikers from other nations at half the wage.",amarel:"Your nurses walked out. Your hospitals are running on students and volunteers.",vantaro:"You can afford any wage. Paying it would set the price for the whole coast."}},
+{name:'The Stranger’s Offer',kind:'A buyer from beyond the coast',
+ news:"A consortium from beyond the coast, the Halvard Group, has arrived with a chequebook. It offers to buy Meridon's port, Ostrenne's 4G network and Voskira's solar farms, and to lease Larenne's Exchange for 99 years. It pays in hard currency, at prices nobody on the coast could match, and it wants an answer in 72 hours.",
+ motion:"The Union Shield: no nation sells or leases its critical infrastructure to outsiders without the Aurelian Union's consent, and the Union always gets first refusal at a fair price.",
+ pass:"Every signer: Alliances +2, Prestige +1. Korvane, chair of the Union: Prestige +1.",
+ fail:"Meridon, Ostrenne and Voskira: Prosperity +2, Prestige −2. Every other nation: Alliances −1.",
+ twist:"The Halvard Group doubles its offer for any nation that signs before the answer window closes, and it is quietly asking each Cabinet whether its neighbours have signed yet.",
+ b:{larenne:"Halvard wants a 99-year lease on the Exchange. The money would pay every maker for a decade. The Exchange would never be yours again.",ostrenne:"Halvard will pay three times what your 4G network cost. Nobody on the coast ever signed up to use it.",isendra:"Halvard has not made you an offer. It has offered your best researchers jobs abroad at double the salary.",meridon:"Halvard wants your port: the heart of your trade and of your Alliances. The price would clear every debt you have.",voskira:"Halvard wants your solar farms. Vantaro is still your first customer, and you still have no price agreed.",korvane:"You chair the Aurelian Union. If the Shield passes, you enforce it. If it fails, the Union looks toothless.",amarel:"Halvard has offered to build Amarel a new port, if Amarel lets Halvard run it.",vantaro:"You have the biggest treasury on the coast. You could outbid Halvard for anything on the list."}}
 ];
-
-// What the joint motion does. b = nations that backed it. Each effect: "nation stat change reason"
+// What each facilitator practises this week: one technique per crisis.
+export const TECHNIQUES=[
+ {name:'Round Robin',how:'Every minister speaks once, in turn, before anyone speaks twice. The facilitator speaks last.'},
+ {name:'Devil’s Advocate',how:'The facilitator names one minister to argue against whatever the Cabinet starts to favour. Swap the role at minute 10.'},
+ {name:'Fist to Five',how:'Before you decide, every minister shows 0 to 5 fingers. Anyone showing 2 or fewer is heard before the vote.'}
+];
+// Each crisis: who watches the facilitator, and what they rate.
+export const OBSERVE=['Everyone was heard','We kept to time','The technique was used properly'];
 export const MOTION_FX=[
- {pass:b=>[...b.map(k=>[k,'all',1,'signed the Grid Compact']),...(b.includes('vantaro')&&b.includes('voskira')?[['vantaro','infra',3,'Voskira power flows in'],['voskira','pros',2,'first power sales']]:[])],
-  fail:()=>[['vantaro','infra',-2,'grid still down'],['vantaro','well',-2,'a winter in the dark'],['larenne','infra',-1,'brownouts'],['korvane','infra',-1,'brownouts']]},
- {pass:b=>[['amarel','well',3,'ports rebuilt'],['amarel','infra',1,'new sea wall'],['isendra','well',3,'homes rebuilt'],['isendra','infra',1,'new sea wall'],...b.flatMap(k=>[[k,'all',1,'paid into the Fund'],[k,'pros',-1,'1% of allocation']])],
-  fail:b=>[['amarel','well',-3,'no help came'],['isendra','well',-3,'no help came'],...NATIONS.map(n=>n.k).filter(k=>k!=='amarel'&&k!=='isendra').map(k=>[k,'pres',-1,'the coast watched the south drown'])]},
- {pass:b=>[...b.flatMap(k=>[[k,'infra',1,'backup systems'],[k,'all',1,'joint response team']]),...(b.includes('ostrenne')?[['ostrenne','pres',2,'led the response team']]:[])],
-  fail:()=>[['larenne','pros',-2,'the Exchange stayed frozen'],['meridon','pros',-2,'ships stuck in port'],['ostrenne','pres',-2,'the network stayed dark']]},
- {pass:b=>[...b.flatMap(k=>[[k,'all',3,'joined the Aurelian Union'],[k,'pros',2,'a currency people trust']]),['korvane','pres',2,'the Union was its idea']],
-  fail:()=>[...NATIONS.map(n=>[n.k,'pros',-2,'the A$ keeps falling']),['vantaro','pros',-1,'the biggest treasury lost the most']]}
+ {pass:b=>[...b.flatMap(k=>[[k,'all',1,'shared its water'],[k,'well',1,'water rationed by need']]),...(b.includes('isendra')?[['isendra','pres',2,'its reservoirs kept the coast alive']]:[])],
+  fail:()=>[['amarel','well',-2,'the wells ran dry'],['meridon','well',-2,'taps two hours a day'],['korvane','pros',-2,'factories stopped'],['voskira','pros',-2,'the springs failed'],['isendra','all',-1,'kept its water to itself']]},
+ {pass:b=>[...b.flatMap(k=>[[k,'well',2,'wages that keep up'],[k,'pros',-1,'a bigger wage bill']]),...(b.includes('larenne')?[['larenne','pres',1,'its unions led the way']]:[])],
+  fail:()=>[...NATIONS.map(n=>[n.k,'well',-1,'the strike goes on']),['meridon','pros',-2,'the port stays shut'],['amarel','well',-1,'the nurses stay out']]},
+ {pass:b=>[...b.flatMap(k=>[[k,'all',2,'raised the Union Shield'],[k,'pres',1,'the coast stays its own']]),['korvane','pres',1,'chaired the Union that held']],
+  fail:()=>[...['meridon','ostrenne','voskira'].flatMap(k=>[[k,'pros',2,'sold to Halvard'],[k,'pres',-2,'the coast was sold off']]),...NATIONS.map(n=>n.k).filter(k=>!['meridon','ostrenne','voskira'].includes(k)).map(k=>[k,'all',-1,'the Union looked toothless'])]}
 ];
 // How the last verdict shapes the next crisis
 export const CARRY=[
- {pass:"Because the Grid Compact passed, power can now flow south to the flood zone.",fail:"Because the Grid Compact failed, the flooded south is also in the dark."},
- {pass:"Because the Rebuilding Fund passed, money was moving south, until the payment systems died.",fail:"Because the Rebuilding Fund failed, the south has flood damage, now a blackout, and nothing set aside."},
- {pass:"Because the Digital Charter passed, the response team can trace the Mint's books in hours.",fail:"Because the Digital Charter failed, nobody can check the Mint's books: half the systems are still down."}
+ {pass:"Because the Water Accord passed, water is moving to wherever it is needed most, and the coast is still on speaking terms.",fail:"Because the Water Accord failed, every nation kept its own water. Tempers are short, and so are wages."},
+ {pass:"Because the Fair Wage Pact passed, the ports are open again and the coast is working. Halvard has noticed how much it is worth.",fail:"Because the Fair Wage Pact failed, the strike is in its third week. Halvard has noticed how much the coast needs cash."}
 ];
 // Question 2 (every nation): the first move. Question 4: each nation's own dilemma.
 // Effects: "stat:change" pairs. Stats: res pres all infra pros well.
 export const MOVES=[
- [["Ration power fairly at home","well:-1 pres:1"],["Buy emergency power, whatever it costs","pros:-2 well:2"],["Open schools and hubs as warm shelters","well:2 pros:-1"],["Wait for the Assembly to sort it out","pres:-2"]],
- [["Send crews and supplies south","all:2 pros:-1"],["Shore up our own coast first","infra:1 all:-1"],["Offer loans, not gifts","pros:1 pres:-1"],["Wait and watch","pres:-2"]],
- [["Switch to paper and keep services running","well:1 pros:-1"],["Pay for an emergency fix from abroad","infra:1 pros:-2"],["Share our system logs with every nation","all:1 res:1"],["Blame the supplier in public","pres:-1"]],
- [["Calm the markets: promise no withdrawals","pres:1 pros:-1"],["Move part of our treasury into a foreign currency","pros:2 all:-2"],["Cut public spending","pros:1 well:-2"],["Export as much as we can while the A$ is cheap","pros:2 well:-1"]]
+ [["Ration water at home, hospitals first","well:1 pros:-1"],["Buy water from abroad, whatever it costs","pros:-2 well:2"],["Pipe water to our neighbours","all:2 well:-1"],["Wait for rain","pres:-2"]],
+ [["Meet the unions today","well:1 pres:1 pros:-1"],["Raise wages now, before anyone else","well:2 pros:-2"],["Hire workers from other nations to break the strike","pros:2 all:-2 pres:-1"],["Wait for the strike to burn out","pres:-2"]],
+ [["Ask the Union to decide together","all:2"],["Open private talks with Halvard","pros:2 all:-2"],["Make Halvard a counter-offer: rent, don't sell","pros:1 pres:1"],["Refuse to meet Halvard","pres:1 pros:-1"]]
 ];
 export const DILEMMA=[
- {larenne:["The Exchange's Phase 2 launch is in two weeks and your kilns are cold.",[["Postpone the launch","pros:-1 well:1"],["Launch on generators","pros:2 infra:-1"],["Move the launch to Isendra's lit hubs","all:1"]]],
-  ostrenne:["Your harbour holds the coast's fuel tankers.",[["Keep the fuel for our own hospitals","well:1 all:-1"],["Sell it to Vantaro at market price","pros:2 all:1"],["Give it free to our neighbours","all:2 pres:1 pros:-2"]]],
-  isendra:["People from the dark are walking into your lit hubs.",[["Open the hubs to everyone","pres:2 well:-1"],["Residents only","well:1 pres:-1"],["Charge an entry fee","pros:1 pres:-2"]]],
-  meridon:["Your battery: four days for you, or one day for a neighbour.",[["Keep all four days","well:1 all:-1"],["Lend a day to a neighbour","all:2 infra:-1"],["Sign the Voskira interconnector tonight","infra:2 pros:-1"]]],
-  voskira:["Vantaro will pay anything for your power.",[["Sell at the market price","pros:2"],["Sell at cost to every neighbour","all:2 pres:1 pros:-1"],["Charge Vantaro triple","pros:3 all:-2 pres:-1"]]],
-  korvane:["6,000 of your workers are in Isendra, and your factories are dark.",[["Bring the workers home","well:1 all:-1"],["Leave them and send fuel","all:1 pros:-1"],["Lend your crews to fix Vantaro's grid","pres:2 all:1 pros:-1"]]],
-  amarel:["Your wind masts say the wind is good, but you have no turbines.",[["Buy turbines now","infra:2 pros:-2"],["Keep the libraries lit for students","well:1 pros:-1"],["Do nothing yet","well:-1"]]],
-  vantaro:["Your hospitals have 72 hours of fuel.",[["Buy Voskira's power at any price","infra:2 pros:-2"],["Build our own power as fast as we can","infra:1 pros:-1"],["Appeal to the Assembly for help","all:1 pres:-1"]]]},
- {larenne:["Your craftspeople can rebuild the south.",[["Send them south","all:2 pros:-1"],["Keep them on the Exchange","pros:1 all:-1"],["Sell rebuilding services at full price","pros:2 pres:-2"]]],
-  ostrenne:["Yours is the nearest dry harbour, and the best hospitals on the coast.",[["Open the port and the hospitals to the south","pres:2 well:-1"],["Open the port, keep the hospitals for our citizens","all:1"],["Close both: too risky","well:1 pres:-2"]]],
-  isendra:["Your 700 dry flats are full of Korvane workers.",[["Move the workers out, house our own people","well:2 all:-2"],["Share the flats","well:1 all:1 infra:-1"],["Build temporary homes fast","well:1 infra:1 pros:-2"]]],
-  meridon:["Your ships could carry supplies south today.",[["Send them free","all:2 pros:-1"],["Charge for transport","pros:2 pres:-1"],["Send the ships, but take nobody in","all:1 well:-1"]]],
-  voskira:["Your builders know how to repair houses at speed.",[["Send the builders south","all:2 infra:-1"],["Train the south's builders from here","pres:1 all:1"],["Keep them on our schools pilot","well:1 all:-1"]]],
-  korvane:["Every nation wants your construction crews.",[["Hire them to the highest bidder","pros:3 pres:-2"],["Send them to the worst hit first","pres:2 all:1 pros:-1"],["Bring our own workers home first","well:1 all:-1"]]],
-  amarel:["Your old port is under water.",[["Rebuild it where it was","infra:2 pros:-2"],["Rebuild it on higher ground","infra:1 well:1 pros:-3"],["House people first, rebuild later","well:2 infra:-1"]]],
-  vantaro:["Every nation is looking at your treasury.",[["Fund the rebuild generously","all:3 pres:2 pros:-2"],["Lend the money at interest","pros:2 all:-1"],["Stay out of it","pros:1 pres:-2"]]]},
- {larenne:["Makers are not being paid.",[["Pay their wages from the treasury","well:2 pros:-1"],["Pay them later in Exchange credit","pros:1 well:-1"],["Let the new unions decide","well:1 pres:1 pros:-1"]]],
-  ostrenne:["Your 4G network is dark and the coast relied on it.",[["Admit it and ask for help","pres:-1 all:2"],["Fix it alone","infra:2 pros:-2"],["Say nothing until it is fixed","pres:-2 infra:1"]]],
-  isendra:["Your researchers can trace the fault.",[["Share the fix free with everyone","res:2 all:2"],["Sell the fix","pros:3 all:-1"],["Fix only our own systems","infra:1 res:1"]]],
-  meridon:["Your ships sit in port without paperwork.",[["Clear them on paper: slow but safe","pros:1"],["Let them sail unchecked","pros:2 pres:-2"],["Hold every ship","pros:-2 pres:1"]]],
-  voskira:["Your solar farms have gone blind.",[["Shut them down safely","infra:-1 well:1"],["Keep them running blind","pros:1 infra:-2"],["Hand control to Isendra's researchers","all:2 infra:-1"]]],
-  korvane:["Your studio is the only station still on air.",[["Broadcast for every nation, free","pres:3 all:1 pros:-1"],["Sell the airtime","pros:2"],["Broadcast only Korvane news","pres:-1 well:1"]]],
-  amarel:["Student payments and hospital records are down.",[["Pay students in cash, by hand","well:2 pros:-1"],["Delay payments a month","well:-2 pros:1"],["Hospitals first, students wait","well:1 pres:-1"]]],
-  vantaro:["You can pay for a fix nobody is selling.",[["Fund a coast-wide repair team","all:3 pros:-2"],["Offer a prize for the first fix","res:1 pres:1 pros:-1"],["Wait it out","pres:-2"]]]},
- {larenne:["The crash makes your goods cheap abroad.",[["Export as hard as we can","pros:3 all:-1"],["Hold prices for Aurelian buyers","pres:1 all:1"],["Export, but only our usual amount","pros:1"]]],
-  ostrenne:["Your small treasury just shrank by a third.",[["Cancel the fibre company","pros:1 infra:-1"],["Borrow from Vantaro","pros:1 all:1 pres:-1"],["Hold steady and risk nothing","well:1 pros:-1"]]],
-  isendra:["Your lab equipment now costs half as much again.",[["Pause imports, use what we have","res:-1 pros:1"],["Keep buying","res:2 pros:-2"],["Start building our own equipment","res:1 infra:1 pros:-1"]]],
-  meridon:["A coast without a trusted currency cannot trade.",[["Broker the Union yourselves","all:3 pros:-1"],["Trade only in foreign currency","pros:2 all:-2"],["Wait and see","pres:-1"]]],
-  voskira:["You could sell power abroad for a currency that held its value.",[["Sell abroad for hard currency","pros:3 all:-2"],["Sell to the coast in A$","all:2 pros:-1"],["Split it half and half","pros:1"]]],
-  korvane:["The Aurelian Union was your idea.",[["Chair its founding","pres:3 all:2 pros:-2"],["Back it quietly","all:1"],["Let it die","pres:-2 pros:1"]]],
-  amarel:["Your student grants are worth a third less.",[["Top the grants up","well:2 pros:-2"],["Leave them as they are","well:-1"],["Scrap grants and fund jobs instead","pros:2 well:-2"]]],
-  vantaro:["Some ministers want to move the treasury out of A$.",[["Move it all out","pros:3 all:-3 pres:-1"],["Keep it in and back the Mint","all:2 pres:2 pros:-2"],["Move half","pros:1 all:-1"]]]}
+ {larenne:["The summer fair needs water your city cannot spare.",[["Cancel the fair","well:1 pres:-1"],["Hold it, and truck in water","pres:2 pros:-2"],["Move it to Isendra","all:1 pres:1 pros:-1"]]],
+  ostrenne:["Your hospitals use more water than any town on the coast.",[["Keep them at full strength","well:2 pros:-1"],["Close the wards that can wait","pros:1 well:-1"],["Take patients from Amarel too","all:2 pres:1 well:-1"]]],
+  isendra:["Your reservoirs are the only full ones on the coast.",[["Share them free","all:3 pres:1 well:-1"],["Sell the water","pros:3 all:-1"],["Keep them for Isendra","well:1 all:-2"]]],
+  meridon:["Ships need fresh water to sail.",[["Ships first: trade keeps us alive","pros:2 well:-1"],["People first: hold the ships","well:1 pros:-2"],["Buy water from Isendra","all:1 pros:-1"]]],
+  voskira:["Your springs are failing, and your solar farms could run water pumps.",[["Pump for Voskira only","well:1"],["Pump for the whole plateau, neighbours included","all:2 pros:-1"],["Sell the power to whoever pays most","pros:2 all:-1"]]],
+  korvane:["Your factories need river water to keep running.",[["Keep the factories running","pros:2 well:-1"],["Shut them and send the water to homes","well:2 pros:-2"],["Run half shifts","pros:1"]]],
+  amarel:["Your farms are dying and your doctors are needed everywhere.",[["Save the farms","pros:1 well:-1"],["Send doctors to the heat clinics","well:2 pros:-1"],["Ask Isendra for water, in return for doctors","all:2"]]],
+  vantaro:["Your fountains are dry and your treasury is full.",[["Buy water from abroad for everyone","all:2 pros:-2"],["Buy it for Vantaro only","well:2 pros:-1 all:-1"],["Build a desalination plant","infra:2 pros:-2"]]]},
+ {larenne:["Your craft unions have not walked out, yet.",[["Pay them more before they ask","well:1 pres:1 pros:-1"],["Hold wages and hope","pros:1 well:-1"],["Let the unions set their own wages","pres:2 pros:-2"]]],
+  ostrenne:["Your network carries every union's messages.",[["Keep it open to everyone","pres:2 all:1"],["Charge the unions for it","pros:2 pres:-1"],["Switch it off until the strike ends","pres:-2 pros:1"]]],
+  isendra:["The money for higher wages would come from research.",[["Cut research and pay the wages","well:2 res:-2"],["Protect research and pay less","res:1 well:-1"],["Ask the Union to share the bill","all:1 well:1 pros:-1"]]],
+  meridon:["Your dockers started the strike.",[["Give the dockers what they ask","well:2 pros:-1"],["Reopen the port with foreign crews","pros:2 all:-2"],["Wait them out","pros:-2 pres:-1"]]],
+  voskira:["Your teachers already won their rise.",[["Hold them up as the model for the coast","pres:2 all:1"],["Keep quiet about it","pros:1"],["Freeze their rise to calm the others","well:-2 pros:1"]]],
+  korvane:["Employers want to hire strikers from abroad at half the wage.",[["Forbid it","well:1 all:1 pros:-1"],["Allow it","pros:2 all:-2"],["Allow it at the full wage","all:1 pros:-1"]]],
+  amarel:["Your hospitals are running on students and volunteers.",[["Give the nurses their rise","well:2 pros:-2"],["Bring in nurses from Ostrenne","all:1 pros:-1"],["Keep going with volunteers","well:-2 pros:1"]]],
+  vantaro:["Any wage you pay sets the price for the coast.",[["Pay generously","well:2 pres:1 pros:-2"],["Pay the coast average","well:1"],["Pay as little as we can","pros:2 pres:-2"]]]},
+ {larenne:["Halvard wants a 99-year lease on the Exchange.",[["Refuse: the Exchange is ours","pres:2 pros:-1"],["Sign the lease","pros:3 pres:-3"],["Offer the Union a stake instead","all:2"]]],
+  ostrenne:["Halvard will pay three times what your 4G network cost.",[["Sell it to Halvard","pros:3 all:-2"],["Sell it to the Union instead","all:2 pros:1"],["Keep it and charge the coast to use it","pros:2 all:-1"]]],
+  isendra:["Halvard is offering your best researchers jobs abroad.",[["Match the salaries","res:2 pros:-2"],["Let them go","pros:1 res:-2"],["Offer them a joint Union lab","res:1 all:2 pros:-1"]]],
+  meridon:["Halvard wants your port.",[["Refuse outright","pres:2 pros:-1"],["Sell, and clear every debt","pros:3 all:-3"],["Rent Halvard one quay only","pros:1 all:1"]]],
+  voskira:["Halvard wants your solar farms.",[["Refuse and sell to Vantaro instead","all:2 pros:1"],["Sell to Halvard","pros:3 all:-2"],["Sell half, keep half","pros:1"]]],
+  korvane:["You chair the Aurelian Union.",[["Enforce the Shield, whatever it costs","pres:2 all:1 pros:-1"],["Let each nation decide for itself","all:-1 pros:1"],["Negotiate with Halvard on the Union's behalf","pres:1 all:2 pros:-1"]]],
+  amarel:["Halvard will build you a new port, if it can run it.",[["Accept the port","infra:3 pres:-2"],["Refuse","pres:1 infra:-1"],["Ask the Union to build it instead","all:2 infra:1 pros:-1"]]],
+  vantaro:["You could outbid Halvard for anything on the list.",[["Buy the port and the network for the coast","all:3 pres:2 pros:-3"],["Buy only what helps Vantaro","infra:2 pros:-2"],["Keep the treasury out of it","pros:1 pres:-1"]]]}
+];
+// The Grand Bazaar: between crises 2 and 3, envoys walk to other tables and haggle in person.
+// Each nation has ONE crate to sell and needs TWO goods. A good it gets adds +4 to that stat.
+export const GOODS={
+ power:{n:'Solar power',s:'infra',from:'voskira'},ships:{n:'Cargo ships',s:'pros',from:'meridon'},
+ crews:{n:'Construction crews',s:'infra',from:'korvane'},science:{n:'Research teams',s:'res',from:'isendra'},
+ doctors:{n:'Medical teams',s:'well',from:'amarel'},network:{n:'4G coverage',s:'res',from:'ostrenne'},
+ craft:{n:'Master craftspeople',s:'pres',from:'larenne'},credit:{n:'Emergency credit',s:'pros',from:'vantaro'}};
+export const NEEDS={larenne:['power','doctors'],isendra:['doctors','network'],meridon:['science','craft'],korvane:['craft','ships'],
+ ostrenne:['credit','science'],vantaro:['power','crews'],voskira:['crews','network'],amarel:['ships','credit']};
+export const MARKET={gain:4,shortage:-2,unsold:-1,maxPrice:5};
+// Silly votes for the break: no effect on the game.
+export const POLLS=[
+ ['The coast road is being renamed. In whose honour?',['Parry Parkway','Lorijn Lane','The Avenue of Unsubmitted Round-Ups','Keep it as the Coast Road']],
+ ['The Aurelian Union needs a national animal.',['A seagull','A confused goat','A pigeon in a tiny crown','The High Council’s cat']],
+ ['A statue will be unveiled in honour of…',['The Empty Chair','The Unticked Box','The Green Highlighter','The Australian dollar']],
+ ['The Union’s official motto?',['“We’ll submit it by end of day”','“It was in the appendix”','“Five nations or bust”','“Per my last email”']],
+ ['The new Assembly building needs one luxury.',['A ball pit','A nap pod for every Cabinet','A coffee fountain','A moat']],
+ ['Name the coast’s first national holiday.',['Deadline Day','The Day the Lights Came Back','Larenne Is Not That Great Day','National Biscuit Day']]
 ];

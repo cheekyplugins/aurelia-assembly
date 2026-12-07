@@ -1,7 +1,7 @@
 // The Assembly of the Coast: screens and the live link. Content lives in data.js, scoring in sim.js.
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getDatabase,ref,set,update,onValue,push,remove,get,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import {NATIONS,STATS,SHORT,BASE,ROUNDS,CARRY,MOVES,DILEMMA} from './data.js';
+import {NATIONS,STATS,SHORT,BASE,ROUNDS,CARRY,MOVES,DILEMMA,TECHNIQUES,OBSERVE,GOODS,NEEDS,MARKET,POLLS,WEEK} from './data.js';
 import * as S from './sim.js';
 
 const firebaseConfig={
@@ -28,6 +28,7 @@ const KEYS=S.KEYS;
 const JOIN_URL=location.origin+location.pathname.replace(/index\.html$/,'');
 
 const G={role:null,code:null,nation:null,pin:null,pins:{},config:null,base:BASE,manual:{},answers:{},joined:{}};
+let manualSeen=null,refNation='',refWhy='',pollPick='0',pollQ='',pollOpts='';
 let unsubs=[],lastKey='',formKey='',lastBeep=-1,sound=false,panelOpen=false,showPins=false,openAdjust=null;
 
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
@@ -48,7 +49,8 @@ function subscribe(){
   const on=(p,f)=>unsubs.push(onValue(ref(db,`${b}/${p}`),s=>{f(s.val());refresh(true)},e=>toast('Connection problem: '+e.message)));
   on('config',v=>{G.config=v});
   on('base',v=>{G.base=v||BASE});
-  on('manual',v=>{G.manual=v||{}});
+  manualSeen=null;
+  on('manual',v=>{announceManual(v||{});G.manual=v||{}});
   on('answers',v=>{G.answers=v||{}});
   on('joined',v=>{G.joined=v||{}});
 }
@@ -72,12 +74,15 @@ function masthead(){
   r.innerHTML=`<span class="pill gold">Game ${esc(G.code)}</span><button class="ghost small" id="leave">Leave</button>`;
 }
 
+const NUMW=['None','One','Two','Three','Four','Five'];
+const numw=n=>NUMW[n].toLowerCase();
+
 // ---------- landing
 function landing(){
   G.role=null;masthead();
   $('#app').innerHTML=`<section class="hero">
     <h1>The Assembly of the Coast</h1>
-    <p>Four crises. Eight nations. One clock that nobody can stop.</p>
+    <p>${NUMW[ROUNDS.length]} crises. Eight nations. One clock that nobody can stop.</p>
     <div class="choices">
       <button class="choice" id="go-host"><h2>Main screen</h2><span>For the High Council. Start a game and put it on the projector.</span></button>
       <button class="choice" id="go-join"><h2>Join as a Cabinet</h2><span>One laptop per nation. You need the game code and your nation's PIN.</span></button>
@@ -160,10 +165,10 @@ function liveSkeleton(){
 }
 
 function stepsHTML(p){
-  if(p.r<0||['wait','end','close','open'].includes(p.k))return '';
+  if(p.r<0||!['news','cabinet','answer','reveal'].includes(p.k))return '';
   const order=['news','cabinet','answer','reveal'],lab={news:'News',cabinet:'Cabinet',answer:'Answers',reveal:'Reveal'};
   const i=order.indexOf(p.k);
-  return `<span>Crisis ${p.r+1} of 4</span>`+order.map((k,j)=>`<span class="${j===i?'now':j<i?'done':''}">${lab[k]}</span>`).join('');
+  return `<span>Crisis ${p.r+1} of ${ROUNDS.length}</span>`+order.map((k,j)=>`<span class="${j===i?'now':j<i?'done':''}">${lab[k]}</span>`).join('');
 }
 
 function newsHTML(p){
@@ -171,7 +176,7 @@ function newsHTML(p){
   const twist=(p.k==='cabinet'&&el-p.s>=S.TWIST_AT)||p.k==='answer';
   let h='';
   if(p.r>0){const prev=S.roundResult(p.r-1,G.answers['r'+(p.r-1)]);h+=`<div class="carry">${esc(prev.passed?CARRY[p.r-1].pass:CARRY[p.r-1].fail)}</div>`}
-  h+=`<div class="card news"><span class="kick">Crisis ${p.r+1} of 4 · ${esc(R.kind)}</span><h2>${esc(R.name)}</h2><p>${esc(R.news)}</p></div>`;
+  h+=`<div class="card news"><span class="kick">Crisis ${p.r+1} of ${ROUNDS.length} · ${esc(R.kind)}</span><h2>${esc(R.name)}</h2><p>${esc(R.news)}</p></div>`;
   if(twist)h+=`<div class="twist">Breaking: ${esc(R.twist)}</div>`;
   h+=`<div class="motion"><b>The joint motion before the Assembly</b><p style="margin:6px 0 0">${esc(R.motion)}</p><p class="rules" style="margin:8px 0 0">It passes if five or more nations back it.</p></div>`;
   return h;
@@ -191,29 +196,120 @@ function verdictHTML(R){
     <p style="margin:8px 0 0">Backed by ${R.back.map(nm).join(', ')||'nobody'}.${R.got.length<8?` ${8-R.got.length} empty chair${8-R.got.length>1?'s':''}.`:''}${R.mutual.length?` Pacts: ${R.mutual.map(m=>nm(m[0])+' and '+nm(m[1])).join('; ')}.`:''}</p></div>`;
 }
 
+// ---------- the Grand Bazaar
+const goodN=g=>GOODS[g]?GOODS[g].n:g;
+function marketBoardHTML(){
+  const M=S.marketResult(G.answers);
+  return `<div class="card"><span class="kick">The Grand Bazaar · every nation has one crate and needs two goods</span>
+  <div class="mtable">${KEYS.map(k=>{const c=S.crateOf(k),sold=M.sold[k],got=M.got[k]||[];
+    return `<div class="mrow${G.role==='team'&&k===G.nation?' me':''}"><b>${nm(k)}</b><span class="crate${sold?' gone':''}">${esc(goodN(c))}${sold?` → ${nm(sold.buyer)}${sold.price?' for '+sold.price:' free'}`:''}</span><span>${(NEEDS[k]||[]).map(n=>`<i class="${got.includes(n)?'met':''}">${esc(goodN(n))}</i>`).join('')}</span></div>`}).join('')}</div>
+  <p class="rules" style="margin:10px 0 0">A good you get: its stat +${MARKET.gain}. A good you still lack when the Bazaar closes: −${-MARKET.shortage}. A crate nobody buys: Prosperity ${MARKET.unsold}. The price, 0 to ${MARKET.maxPrice}, moves from the buyer’s Prosperity to the seller’s, and every sale earns the seller Alliances +1.</p></div>`;
+}
+function marketTeamHTML(){
+  const k=G.nation,M=S.marketResult(G.answers),c=S.crateOf(k),sold=M.sold[k],got=M.got[k]||[];
+  const buyers=KEYS.filter(b=>(NEEDS[b]||[]).includes(c));
+  return `<div class="card news"><span class="kick">The Grand Bazaar · 15 minutes</span><h2>Send two envoys. Haggle in person.</h2>
+  <p>${nm(k)} has <b>one crate of ${esc(goodN(c))}</b> to sell, and only ${buyers.map(nm).join(' and ')} need it. ${nm(k)} needs <b>${(NEEDS[k]||[]).map(goodN).join('</b> and <b>')}</b>.</p>
+  <ol class="rulelist" style="font-size:16px">
+    <li><b>Selling:</b> a buyer’s envoy comes to your table. Agree a price. Your laptop makes a <b>deal code</b>. Tell it to their envoy, and only to them.</li>
+    <li><b>Buying:</b> your envoy haggles at the seller’s table, memorises the code, runs back and types it in here. That seals the deal.</li>
+    <li>Each crate can be sold <b>once</b>. Two nations want every crate. Whoever seals first gets it.</li>
+  </ol>
+  <p class="rules" style="margin:8px 0 0">Our crate: ${sold?`<b>sold to ${nm(sold.buyer)}${sold.price?' for '+sold.price:', free'}</b>`:'not sold yet'}. Our needs: ${(NEEDS[k]||[]).map(n=>`${esc(goodN(n))} ${got.includes(n)?'✓ bought':'— still needed'}`).join(' · ')}.</p></div>`+marketBoardHTML();
+}
+function marketFormHTML(){
+  const k=G.nation,c=S.crateOf(k),buyers=KEYS.filter(b=>(NEEDS[b]||[]).includes(c));
+  const mine=KEYS.map(b=>{const d=(G.answers[`d-${k}-${b}`]||{})[k];return d?{b,...d}:null}).filter(Boolean);
+  const sellers=KEYS.filter(s=>s!==k&&(NEEDS[k]||[]).includes(S.crateOf(s)));
+  return `<div class="paper" style="margin-top:6px"><h2 style="font-size:30px">Sell our crate: ${esc(goodN(c))}</h2>
+    <form id="deal" class="dealrow"><label>Buyer<select name="buyer">${buyers.map(b=>`<option value="${b}">${nm(b)}</option>`).join('')}</select></label>
+      <label>Agreed price<select name="price">${Array.from({length:MARKET.maxPrice+1},(_,i)=>`<option value="${i}">${i===0?'0 (a gift)':i}</option>`).join('')}</select></label>
+      <button type="submit">Make the deal code</button></form>
+    ${mine.length?`<div class="codes">${mine.map(d=>`<div><span>${nm(d.b)} · price ${d.price}</span><b>${esc(d.code)}</b></div>`).join('')}</div><p class="muted" style="margin:6px 0 0">Show the code only to that nation’s envoy. A new code for the same buyer replaces the old one.</p>`:''}
+    <h2 style="font-size:30px;margin-top:22px">Seal a purchase</h2>
+    <form id="accept" class="dealrow"><label>Bought from<select name="seller">${sellers.map(s=>`<option value="${s}">${nm(s)} (${esc(goodN(S.crateOf(s)))})</option>`).join('')}</select></label>
+      <label>Deal code<input name="code" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="3 digits"></label>
+      <button type="submit">Seal the deal</button></form></div>`;
+}
+async function makeDeal(f){
+  if(S.phaseAt(elapsed()).k!=='market'){toast('The Bazaar is closed.');return}
+  const k=G.nation,fd=new FormData(f),b=fd.get('buyer'),price=Number(fd.get('price'))||0;
+  if(S.marketResult(G.answers).sold[k]){toast('Your crate is already sold.');return}
+  const code=String(100+Math.floor(Math.random()*900));
+  try{await set(ref(db,`games/${G.code}/answers/d-${k}-${b}/${k}`),{price,code,pin:G.pin,at:serverTimestamp()});beep(880,.15,true);toast(`Deal code for ${nm(b)}: ${code}`)}catch(e){toast('Not sent: '+e.message)}
+}
+async function sealDeal(f){
+  if(S.phaseAt(elapsed()).k!=='market'){toast('The Bazaar is closed.');return}
+  const k=G.nation,fd=new FormData(f),s=fd.get('seller'),code=String(fd.get('code')||'').trim();
+  const offer=(G.answers[`d-${s}-${k}`]||{})[s];
+  if(!offer||String(offer.code)!==code){toast('That code does not match. Go back and check it with '+nm(s)+'.');return}
+  const M=S.marketResult(G.answers);
+  if(M.sold[s]){toast(nm(s)+'’s crate has already been sold to '+nm(M.sold[s].buyer)+'.');return}
+  try{await set(ref(db,`games/${G.code}/answers/d-${s}-${k}/${k}`),{code,pin:G.pin,at:serverTimestamp()});beep(880,.2,true);toast('Sealed. The '+goodN(S.crateOf(s)).toLowerCase()+' are yours.');f.reset()}catch(e){toast('Not sent: '+e.message)}
+}
+function marketRevealHTML(){
+  const M=S.marketResult(G.answers),rows=G.role==='team'?[G.nation]:KEYS;
+  return `<div class="verdict pass"><span class="kick">The Grand Bazaar closes</span><h2>${M.done.length} of 8 crates changed hands</h2>
+    <p style="margin:8px 0 0">${M.done.map(d=>`${nm(d.seller)} sold ${goodN(d.good).toLowerCase()} to ${nm(d.buyer)}${d.price?' for '+d.price:', free'}`).join('. ')||'Nobody sealed a deal.'}.</p></div>
+    <div class="results"${G.role==='team'?' style="grid-template-columns:minmax(0,1fr)"':''}>${rows.map((k,i)=>{const c=M.fx.filter(f=>f.k===k),net=c.reduce((a,f)=>a+f.v,0);
+      return `<div class="res" style="animation-delay:${i*0.1}s"><div class="top"><h3>${nm(k)}</h3><span class="net ${net>0?'up':net<0?'dn':''}">${net>0?'+':''}${net}</span></div><div class="chips">${c.map(f=>`<span class="${f.v>0?'up':'dn'}">${SHORT[f.i]} ${f.v>0?'+':''}${f.v}: ${esc(f.why)}</span>`).join('')}</div></div>`}).join('')}</div>`;
+}
+
+// ---------- the Council Referendum (silly votes, no effect on the game)
+function pollHTML(){
+  const P=G.config&&G.config.poll;if(!P)return '';
+  const V=G.answers['p'+P.id]||{},counts=P.opts.map((_,i)=>KEYS.filter(k=>V[k]&&V[k].c===i).length),n=Object.keys(V).length;
+  if(G.role==='team'){
+    const mine=V[G.nation];
+    return `<div class="card poll"><span class="kick">The Council Referendum · just for fun</span><h2>${esc(P.q)}</h2>
+      ${P.open?`<div class="pollopts">${P.opts.map((o,i)=>`<button class="${mine&&mine.c===i?'picked':''}" data-vote="${i}">${esc(o)}</button>`).join('')}</div><p class="muted" style="margin:8px 0 0">${mine?'Vote cast. You can change it until the Council closes the vote.':'One vote per Cabinet.'}</p>`
+      :`<p><b>The coast has spoken:</b> ${esc(P.opts[counts.indexOf(Math.max(...counts))])}.</p>`}</div>`;
+  }
+  const mx=Math.max(1,...counts),win=counts.indexOf(Math.max(...counts));
+  return `<div class="card poll"><span class="kick">The Council Referendum · ${n} of 8 Cabinets have voted${P.open?'':' · the vote is closed'}</span><h2>${esc(P.q)}</h2>
+    <div class="pollbars">${P.opts.map((o,i)=>`<div class="${!P.open&&i===win&&n?'win':''}"><span>${esc(o)}</span><i style="width:${Math.round(counts[i]/mx*100)}%"></i><b>${counts[i]}</b></div>`).join('')}</div>
+    ${!P.open&&n?`<p style="margin:10px 0 0;font-size:22px"><b>The coast has spoken:</b> ${esc(P.opts[win])}.</p>`:''}</div>`;
+}
+async function castVote(i){
+  const P=G.config&&G.config.poll;if(!P||!P.open)return;
+  try{await set(ref(db,`games/${G.code}/answers/p${P.id}/${G.nation}`),{c:i,pin:G.pin,at:serverTimestamp()})}catch(e){toast('Not sent: '+e.message)}
+}
+
+// ---------- Council banners: fines and bonuses appear on every screen
+function announceManual(v){
+  const ks=Object.keys(v);
+  if(manualSeen===null){manualSeen=new Set(ks);return}
+  ks.filter(x=>!manualSeen.has(x)).forEach(x=>{manualSeen.add(x);const m=v[x];if(!m||!m.why)return;
+    const b=document.createElement('div');b.className='banner '+(m.v<0?'fine':'bonus');
+    b.innerHTML=`<span class="kick">${m.v<0?'A fine from the High Council':'A commendation from the High Council'}</span><b>${nm(m.k)}</b><span>${esc(m.why)} · ${STATS[m.i]} ${m.v>0?'+':''}${m.v}</span>`;
+    document.body.appendChild(b);if(m.v<0)beep(220,.4,true);else beep(990,.25,true);setTimeout(()=>b.remove(),6000)});
+}
+
 function rulesHTML(){
-  return `<div class="card howto"><span class="kick">How the Assembly works</span><h2>Four crises. Two hours. One clock nobody can stop.</h2>
+  return `<div class="card howto"><span class="kick">How the Assembly works · ${esc(WEEK)}</span><h2>${NUMW[ROUNDS.length]} crises, a break and a market. One clock nobody can stop.</h2>
   <div class="flow">
-    <div><b>2 min</b><span>Breaking news</span><small>The crisis hits every screen at once.</small></div>
-    <div><b>15 min</b><span>Cabinet session</span><small>Your facilitator runs the discussion. A twist lands at minute 8.</small></div>
+    <div><b>3 min</b><span>Breaking news</span><small>The crisis hits every screen at once.</small></div>
+    <div><b>20 min</b><span>Cabinet session</span><small>Your facilitator runs it with this crisis’s technique. A twist lands at minute 10.</small></div>
     <div><b>4 min</b><span>Answers</span><small>The choices appear on your laptop. Match them to what you decided.</small></div>
     <div><b>4 min</b><span>The reveal</span><small>The Council scores every nation and the standings move.</small></div>
   </div>
   <ol class="rulelist">
     <li><b>One laptop per Cabinet.</b> It shows the crisis, your secret briefing and, later, your questions.</li>
-    <li><b>A different facilitator for every crisis,</b> chosen by your Cabinet before the news breaks.</li>
+    <li><b>A different facilitator and a different observer for every crisis.</b> The facilitator must use the technique on the card. The observer stays silent, watches, and rates the facilitator.</li>
     <li><b>Five decisions each time:</b> back or oppose the joint motion, your first move, who you turn to, your own dilemma, and your solution in one sentence.</li>
     <li><b>The joint motion needs five nations.</b> Name a nation that names you back and it becomes a pact.</li>
-    <li><b>Nobody tells you what an answer does to your stats</b> until the reveal. Each crisis carries the consequences of the last.</li>
+    <li><b>After crisis ${S.BREAK_AFTER+1}: a 15-minute break, then the Grand Bazaar.</b> Every nation has one crate to sell and needs two goods. Envoys walk to other tables and haggle face to face.</li>
     <li><b>Empty seats cost points.</b> Tick who is here before crisis 1 breaks. Every missing minister costs their ministry’s stat −2.</li>
-    <li><b>No answer, no seat.</b> A Cabinet that submits nothing leaves an empty chair, and the whole coast sees it.</li>
+    <li><b>Phones away.</b> The Council may fine any Cabinet it catches on a phone. It may also reward a Cabinet it sees facilitating brilliantly.</li>
   </ol></div>`;
 }
-const FAC_STEPS=[[0,2,'Diverge','Two minutes of silence: every minister writes down their own ideas.'],[2,10,'Discuss','The facilitator takes each idea in turn. Every minister brings their own ministry’s facts.'],[10,15,'Decide','Settle the four decisions and write your solution in one sentence.']];
-function facStep(p,el){const m=el-p.s;return FAC_STEPS.findIndex(([a,b])=>m>=a&&m<b)}
+const facSteps=r=>[[0,3,'Diverge','Three minutes of silence: every minister writes down their own ideas.'],[3,14,(TECHNIQUES[r]||{}).name||'Discuss',(TECHNIQUES[r]||{}).how||''],[14,20,'Decide','Settle the four decisions. Write your solution in one sentence.']];
+function facStep(p,el){const m=el-p.s;return facSteps(p.r).findIndex(([a,b])=>m>=a&&m<b)}
 function facCardHTML(p,el){
   const i=facStep(p,el);
-  return `<div class="card faccard"><span class="kick">The facilitator’s card</span><div class="flow three">${FAC_STEPS.map(([a,b,t,d],j)=>`<div class="${j===i?'nowstep':j<i?'donestep':''}"><b>${t}</b><span>Minutes ${a}–${b}</span><small>${d}</small></div>`).join('')}</div></div>`;
+  const T=TECHNIQUES[p.r]||{};
+  return `<div class="card faccard"><span class="kick">The facilitator’s card · this crisis’s technique: ${esc(T.name||'')}</span><div class="flow three">${facSteps(p.r).map(([a,b,t,d],j)=>`<div class="${j===i?'nowstep':j<i?'donestep':''}"><b>${t}</b><span>Minutes ${a}–${b}</span><small>${esc(d)}</small></div>`).join('')}</div>
+    <p class="rules" style="margin:12px 0 0"><b>The observer</b> stays silent for the whole session and watches the facilitator: ${OBSERVE.map(o=>o.toLowerCase()).join('; ')}. In the answer window the observer rates the facilitator and gives one tip.</p></div>`;
 }
 function awardsData(list){
   const z=()=>Object.fromEntries(KEYS.map(k=>[k,0]));
@@ -233,15 +329,16 @@ function awardsData(list){
     ['The Grand Alliance',top(pacts),'Most pacts sealed'],
     ['The Comeback of the Year',riser&&riser.c>0?[riser.k]:[],riser?`${riser.c>0?'+':''}${riser.c} since the Assembly opened`:''],
     ['The Quickest Cabinet',top(firsts),'First to submit, most often'],
+    ['The Shrewdest Trader',(()=>{const M=S.marketResult(G.answers),pr=z();M.done.forEach(d=>pr[d.seller]+=d.price);return top(pr)})(),'The best price at the Grand Bazaar'],
     ['The Empty Chair',top(empty),'Missed the most crises']
   ].filter(a=>a[1].length&&a[1].length<=2);
 }
 const LEARNED=[
- ['LO4','Lead Innovation in Business','A new facilitator led every crisis: fifteen minutes, one clock, a twist at minute 8, and a decision the whole Cabinet had to own.'],
- ['LO6','Critical Thinking and Decision-Making','You decided before you saw the options. Every choice traded one stat against another, under time pressure, and the next crisis showed you the cost.'],
- ['LO5','Team Performance and Contribution','Each minister brought their own ministry’s facts. An empty seat cost points: a Cabinet only works when everyone turns up.'],
- ['LO3','Manage Innovation Projects','Four crises in two hours, each built on the last. When the twist landed, the plan had to change, and the good Cabinets changed it fast.'],
- ['LO7','Personal and Professional Growth','This was a rehearsal for Weeks 12 and 13: facilitating something you could not prepare for. Note what you would do differently.']
+ ['LO4','Lead Innovation in Business','Every facilitator had to run a named technique (Round Robin, Devil’s Advocate, Fist to Five) for twenty minutes, under a clock, with a twist halfway through.'],
+ ['LO6','Critical Thinking and Decision-Making','You decided before you saw the options, and an observer judged how well your Cabinet reached its decision, not just what it decided.'],
+ ['LO5','Team Performance and Contribution','At the Grand Bazaar your envoys negotiated face to face for their Cabinet, and two nations wanted every crate.'],
+ ['LO3','Manage Innovation Projects','Three crises, each built on the last, with a market in the middle. When the twist landed, the good Cabinets changed their plan fast.'],
+ ['LO7','Personal and Professional Growth','Every facilitator left with a score and a tip from their own observer. Use them in your Facilitation Portfolio.']
 ];
 function learnedHTML(){
   return `<div class="learned"><button class="closelearn" data-act="closelearn" aria-label="Close">×</button>
@@ -249,13 +346,13 @@ function learnedHTML(){
   <h1>Facilitation under pressure</h1>
   <div class="lotiles">${LEARNED.map(([lo,t,d])=>`<div><b>${lo}</b><span>${t}</span><small>${d}</small></div>`).join('')}</div>
   <div class="lessons"><div><span class="kick">Three things the coast taught us</span><ol>
-    <li><b>Nobody passes a motion alone.</b> Five nations were needed every time: coalitions beat good ideas.</li>
-    <li><b>A pact needs both sides.</b> Naming a friend did nothing unless they named you back.</li>
-    <li><b>Leaders attract rivals.</b> When one nation pulls ahead, the others start working together.</li></ol></div>
+    <li><b>Structure beats volume.</b> A Round Robin hears the quiet minister; a Devil’s Advocate finds the hole before Halvard does.</li>
+    <li><b>Scarcity changes the room.</b> When two buyers want one crate, the first to make a fair offer wins, not the loudest.</li>
+    <li><b>A deal is not done until it is sealed.</b> A handshake at the table counted for nothing until the code was typed in.</li></ol></div>
   <div><span class="kick">For your Observation Note tonight</span><ol>
-    <li>Which crisis did your Cabinet facilitate best, and what did the facilitator do?</li>
-    <li>When the twist landed at minute 8, what did your Cabinet do with it?</li>
-    <li>One move you will use when you facilitate in Weeks 12 and 13.</li></ol></div></div></div>`;
+    <li>Which technique worked best in your Cabinet, and why?</li>
+    <li>What did your observer notice that you did not?</li>
+    <li>At the Bazaar, what made the other side say yes?</li></ol></div></div></div>`;
 }
 function finaleHTML(animate){
   const st=S.standings(G.base,G.answers,G.manual,elapsed(),G.joined);
@@ -266,11 +363,11 @@ function finaleHTML(animate){
   const conf=animate?Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${wd+(i%7)*0.15}s;background:${['#C9A13B','#E2C36A','#F4EFE4','#B23A2F'][i%4]}"></i>`).join(''):'';
   const aw=awardsData(list);
   return `<div class="finale"><div class="kick">The final reveal</div><h2>The High Council’s final ruling</h2>
-    <p class="muted" style="margin:6px 0 18px">Four crises, eight nations, one coast. From eighth place to first.</p>
+    <p class="muted" style="margin:6px 0 18px">${NUMW[ROUNDS.length]} crises, one Bazaar, eight nations. From eighth place to first.</p>
     <div class="ladder">${ladder}</div>
     <div class="winner" style="animation-delay:${wd}s"><div class="confetti">${conf}</div><div class="kick">Leading the coast</div><h1>${nm(w.k)}</h1><div class="score">${w.t}</div><p>${w.c>0?'+':''}${w.c} since the Assembly opened</p></div>
     ${aw.length?`<div class="awards">${aw.map((a,i)=>`<div class="award" style="animation-delay:${animate?wd+2+i*0.6:0}s"><span class="kick">${esc(a[0])}</span><b>${a[1].map(nm).join(' and ')}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`:''}
-    ${G.role==='host'?`<div class="btnrow" style="justify-content:center;margin-top:22px"><button data-act="learned">What did we learn today? →</button></div>`:''}<div class="card" style="margin-top:18px;animation:none">${ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<p style="margin:4px 0"><b>${esc(ROUNDS[r].name)}:</b> ${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.</p>`}).join('')}</div></div>`;
+    ${G.role==='host'?`<div class="btnrow" style="justify-content:center;margin-top:22px"><button data-act="learned">What did we learn today? →</button></div>`:''}<div class="card" style="margin-top:18px;animation:none">${ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<p style="margin:4px 0"><b>${esc(ROUNDS[r].name)}:</b> ${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.</p>`}).join('')}<p style="margin:4px 0"><b>The Grand Bazaar:</b> ${S.marketResult(G.answers).done.length} of 8 crates changed hands.</p></div></div>`;
 }
 
 const MINISTRIES=['Discovery','Culture','Diplomacy','Operations','Enterprise','Society'];
@@ -286,7 +383,8 @@ function rollHostHTML(){
   <div class="rolltable">${KEYS.map(k=>{const r=S.rollOf(G.joined,k),n=r.filter(Boolean).length;return `<b>${nm(k)}</b><span class="${n===6?'full':n<=1?'alone':''}">${n} of 6</span><small>${n===6?'Full Cabinet':r.map((h,i)=>h?'':SHORT[i]).filter(Boolean).map(s=>s+' −'+S.ROLL_PENALTY).join(' · ')}</small>`}).join('')}</div></div>`;
 }
 
-function contentHTML(p){
+function contentHTML(p){return pollHTML()+contentMain(p)}
+function contentMain(p){
   const host=G.role==='host';
   if(p.k==='wait'){
     if(host){
@@ -298,9 +396,12 @@ function contentHTML(p){
     return `<div class="card news"><span class="kick">You are seated</span><h2>${nm(G.nation)} has taken its seat</h2><p>Wait for the High Council to start the clock. Keep this page open: your briefings and questions will appear here.</p></div>`+rollTeamHTML()+rulesHTML();
   }
   if(p.k==='open'){
-    return `<div class="card news"><span class="kick">The Assembly is in session</span><h2>Choose your first facilitator now</h2><p>The first crisis breaks in a few minutes. Before it does, every Cabinet decides who facilitates crisis 1, and who will take crises 2, 3 and 4. Nobody facilitates twice.</p></div>`+(host?rollHostHTML():rollTeamHTML())+rulesHTML()+(host?'':`<div class="brief"><h3>${nm(G.nation)}: decide now</h3><p style="margin:0">Who facilitates each of the four crises?</p></div>`);
+    return `<div class="card news"><span class="kick">The Assembly is in session</span><h2>Choose your facilitators and observers now</h2><p>The first crisis breaks in a few minutes. Before it does, every Cabinet decides who facilitates and who observes each of the ${numw(ROUNDS.length)} crises. Nobody does either job twice.</p></div>`+(host?rollHostHTML():rollTeamHTML())+rulesHTML()+(host?'':`<div class="brief"><h3>${nm(G.nation)}: decide now</h3><p style="margin:0">${ROUNDS.map((R,r)=>`Crisis ${r+1} (technique: ${esc(TECHNIQUES[r].name)}): who facilitates, and who observes?`).join('<br>')}</p></div>`);
   }
   if(p.k==='close'||p.k==='end')return finaleHTML(p.k==='close');
+  if(p.k==='break')return `<div class="card news breakcard"><span class="kick">The Assembly is adjourned</span><h2>Break: back when the clock reaches zero</h2><p>When the Assembly returns, the <b>Grand Bazaar</b> opens. Every Cabinet will send two envoys to other tables to haggle in person. Use the break to plan who goes, and what you will pay.</p></div>`+(host?marketBoardHTML():'');
+  if(p.k==='market')return host?`<div class="card news"><span class="kick">The Grand Bazaar is open</span><h2>Envoys: go and haggle</h2><p>Every crate can be sold once, and two nations want each one. A deal only counts when the buyer’s envoy has run home and typed in the seller’s code.</p></div>`+marketBoardHTML():marketTeamHTML();
+  if(p.k==='marketreveal')return marketRevealHTML();
   if(p.k==='reveal'){
     const R=S.roundResult(p.r,G.answers['r'+p.r]);
     if(host){const order=KEYS.slice().sort((a,b)=>R.per[b].net-R.per[a].net);return verdictHTML(R)+`<div class="results">${order.map((k,i)=>resultCard(k,R,i)).join('')}</div>`}
@@ -327,9 +428,10 @@ function prepHTML(p){
       <li><b>Who do we turn to first,</b> and why would they help us?</li>
       <li><b>Our own dilemma:</b> ${esc(dl[0])} What do we do?</li>
     </ol>
-    <div class="q"><label for="fac" class="qt" style="margin:0">Who is facilitating this crisis?</label><input id="fac" name="fac" maxlength="60" value="${esc(d.fac||'')}"></div>
+    <div class="q"><label for="fac" class="qt" style="margin:0">Who is facilitating this crisis?</label><div class="qs">Technique: <b>${esc(TECHNIQUES[r].name)}</b>. ${esc(TECHNIQUES[r].how)}</div><input id="fac" name="fac" maxlength="60" value="${esc(d.fac||'')}"></div>
+    <div class="q"><label for="obs" class="qt" style="margin:0">Who is observing?</label><div class="qs">The observer stays silent and watches the facilitator, then rates them in the answer window.</div><input id="obs" name="obs" maxlength="60" value="${esc(d.obs||'')}"></div>
     <div class="q"><label for="sol" class="qt" style="margin:0">Your solution in one sentence</label><div class="qs">Draft it as you go. It is read out on the main screen at the reveal.</div><textarea id="sol" name="solution" rows="3" maxlength="220">${esc(d.solution||'')}</textarea></div>
-    <p class="muted" style="margin:14px 0 0"><b>The answer window opens when the Cabinet session ends.</b> Your two answers above are saved on this laptop.</p>
+    <p class="muted" style="margin:14px 0 0"><b>The answer window opens when the Cabinet session ends.</b> Your answers above are saved on this laptop.</p>
   </form>`;
 }
 function formHTML(p){
@@ -349,13 +451,17 @@ function formHTML(p){
     <div class="q"><div class="qt">4. Your own dilemma</div><div class="qs">${esc(dl[0])}</div>${radio('dilemma',dl[1].map(o=>o[0]))}</div>
     <div class="q"><label for="fac" class="qt" style="margin:0">5. Who facilitated this crisis?</label><input id="fac" name="fac" maxlength="60" value="${esc(v.fac||'')}"></div>
     <div class="q"><label for="sol" class="qt" style="margin:0">6. Your solution in one sentence</label><div class="qs">This is read out on the main screen at the reveal.</div><textarea id="sol" name="solution" rows="3" maxlength="220">${esc(v.solution||'')}</textarea></div>
+    <div class="q obsbox"><div class="qt">7. The observer’s verdict</div><div class="qs">Observer: hand-over time. Rate the facilitator from 1 (not at all) to 5 (brilliantly), then give one tip.</div>
+      <label class="obsname">Observer <input id="obs" name="obs" maxlength="60" value="${esc(v.obs||'')}"></label>
+      ${OBSERVE.map((o,i)=>`<div class="rate"><span>${esc(o)}</span>${[1,2,3,4,5].map(n=>`<label><input type="radio" name="rate${i}" value="${n}"${v.rate&&v.rate[i]===n?' checked':''}><b>${n}</b></label>`).join('')}</div>`).join('')}
+      <label class="obsname" style="margin-top:8px">One tip for the facilitator <input name="tip" maxlength="160" value="${esc(v.tip||'')}"></label></div>
     <div class="submitbar"><button type="submit">Submit to the Council</button><span class="status ${sub?'ok':''}" id="substatus">${sub?'Received by the Council. You can still change it.':'Not yet submitted.'}</span></div>
   </form>`;
 }
 function readForm(){
   const f=$('#answers');if(!f)return null;const fd=new FormData(f);
   const num=x=>fd.get(x)==null?null:Number(fd.get(x));
-  return {motion:num('motion'),move:num('move'),dilemma:num('dilemma'),partner:fd.get('partner')||'',fac:String(fd.get('fac')||'').slice(0,60),solution:String(fd.get('solution')||'').slice(0,220)};
+  return {motion:num('motion'),move:num('move'),dilemma:num('dilemma'),partner:fd.get('partner')||'',fac:String(fd.get('fac')||'').slice(0,60),obs:String(fd.get('obs')||'').slice(0,60),rate:OBSERVE.map((_,i)=>num('rate'+i)),tip:String(fd.get('tip')||'').slice(0,160),solution:String(fd.get('solution')||'').slice(0,220)};
 }
 async function submitAnswers(){
   const p=S.phaseAt(elapsed());
@@ -386,7 +492,7 @@ function updateBoard(p){
     const c=row.querySelector('.chg');c.textContent=x.c>0?'+'+x.c:x.c===0?'·':String(x.c);c.className='chg '+(x.c>0?'up':x.c<0?'dn':'zero');
     if(G.role==='team')row.querySelector('.nm').style.textDecoration=x.k===G.nation?'underline':'none';
   });
-  const hidden=p.k==='reveal'&&p.r===3;
+  const hidden=p.k==='reveal'&&p.r===ROUNDS.length-1;
   rowsEl.style.visibility=hidden?'hidden':'visible';
   $('#boardnote').textContent=hidden?'The final standings are revealed at the closing ceremony.':p.k==='wait'?'Starting positions: the results of the last Assembly (1 Dec).':'Change since the Assembly opened beside each total.';
   const r=p.r;
@@ -406,11 +512,13 @@ function refresh(dataChanged){
     $('#pname').textContent=(p.r>=0&&['news','cabinet','answer','reveal'].includes(p.k)?ROUNDS[p.r].name+' · ':'')+p.t;
     $('#steps').innerHTML=stepsHTML(p);
     $('#content').innerHTML=contentHTML(p);
-    const fk=G.role==='team'&&S.canAnswer(p)?(p.k==='answer'?'ans':'prep')+p.r:'none';
-    if(fk!==formKey){formKey=fk;$('#formbox').innerHTML=formHTML(p)}
+    const fk=G.role==='team'&&p.k==='market'?'market':G.role==='team'&&S.canAnswer(p)?(p.k==='answer'?'ans':'prep')+p.r:'none';
+    if(fk!==formKey){formKey=fk;$('#formbox').innerHTML=fk==='market'?marketFormHTML():formHTML(p)}
+    else if(fk==='market'){const c=$('#formbox .codes'),fresh=document.createElement('div');fresh.innerHTML=marketFormHTML();const nc=fresh.querySelector('.codes');if(nc&&c)c.replaceWith(nc);else if(nc&&!c)$('#deal').after(nc)}
     else if(G.role==='team'&&fk!=='none'){const sub=(G.answers['r'+p.r]||{})[G.nation];const s=$('#substatus');if(s&&sub){s.textContent='Received by the Council. You can still change it.';s.className='status ok'}}
     updateBoard(p);
-    if(panelOpen)renderPanel();
+    const ae=document.activeElement;
+    if(panelOpen&&!(ae&&$('#panel')&&$('#panel').contains(ae)&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))renderPanel();
   }
 }
 function tick(){
@@ -450,7 +558,7 @@ function reportHTML(){
   <h1>The Assembly of the Coast: results</h1>
   <h2>Final standings</h2><table><tr><th>#</th><th>Nation</th><th>Start</th><th>Change</th><th>Final</th>${SHORT.map(s=>`<th>${s}</th>`).join('')}</tr>
   ${rank.map((k,i)=>`<tr><td>${i+1}</td><td><b>${nm(k)}</b></td><td>${B(k)}</td><td class="${T(k)>B(k)?'up':'dn'}">${sg(T(k)-B(k))}</td><td><b>${T(k)}</b></td>${st[k].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table>
-  <h2>The four joint motions</h2><table><tr><th>Crisis</th><th>Motion</th><th>Result</th><th>Backed by</th><th>Opposed by</th></tr>
+  <h2>The joint motions</h2><table><tr><th>Crisis</th><th>Motion</th><th>Result</th><th>Backed by</th><th>Opposed by</th></tr>
   ${R.filter((_,r)=>el>=S.revealStart(r)).map((x,r)=>`<tr><td>${esc(ROUNDS[r].name)}</td><td>${esc(ROUNDS[r].motion.split(':')[0])}</td><td><b>${x.passed?'Passed':'Failed'}</b> (${x.back.length}–${x.opp.length})</td><td>${x.back.map(nm).join(', ')||'—'}</td><td>${x.opp.map(nm).join(', ')||'—'}</td></tr>`).join('')}</table>`;
   rank.forEach(k=>{
     const roll=S.rollOf(G.joined,k),here=roll.filter(Boolean).length;
@@ -464,7 +572,8 @@ function reportHTML(){
       else{
         const mv=MOVES[r][a.move],dl=DILEMMA[r][k],dc=dl&&dl[1][a.dilemma];
         h+=`<table><tr><th style="width:30%">Decision</th><th>What ${nm(k)} chose</th></tr>
-        <tr><td>Facilitator</td><td>${esc(a.fac||'not named')}</td></tr>
+        <tr><td>Facilitator (technique: ${esc((TECHNIQUES[r]||{}).name||'')})</td><td>${esc(a.fac||'not named')}</td></tr>
+        <tr><td>Observer’s verdict</td><td>${esc(a.obs||'observer not named')}${a.rate&&a.rate.some(x=>x)?': '+OBSERVE.map((o,i)=>`${esc(o)} ${a.rate[i]||'–'}/5`).join(' · '):''}${a.tip?`<br>Tip: “${esc(a.tip)}”`:''}</td></tr>
         <tr><td>Joint motion</td><td>${a.motion===0?'Backed':'Opposed'} (${x.passed?'it passed':'it failed'})</td></tr>
         <tr><td>First move</td><td>${mv?esc(mv[0]):'—'}</td></tr>
         <tr><td>Turned to</td><td>${a.partner?nm(a.partner)+(x.mutual.some(p=>p.includes(k)&&p.includes(a.partner))?' (named you back: a pact)':''):'nobody'}</td></tr>
@@ -474,7 +583,10 @@ function reportHTML(){
       h+=per.changes.length?`<table><tr><th style="width:18%">Stat</th><th style="width:10%">Change</th><th>Why</th></tr>${per.changes.map(c=>`<tr><td>${STATS[c.i]}</td><td class="${c.v>0?'up':'dn'}">${sg(c.v)}</td><td>${esc(c.why)}</td></tr>`).join('')}</table>`:'<p class="muted">No change to the stats.</p>';
     });
     const man=Object.values(G.manual||{}).filter(m=>m.k===k);
-    if(man.length)h+=`<h3>Changes by the High Council</h3><p>${man.map(m=>`${STATS[m.i]} ${sg(m.v)}`).join(', ')}</p>`;
+    if(el>=S.MARKET_END){const M=S.marketResult(G.answers),c=M.fx.filter(f=>f.k===k),s=M.sold[k];
+      h+=`<h3>The Grand Bazaar <span class="${c.reduce((a,f)=>a+f.v,0)>=0?'up':'dn'}">${sg(c.reduce((a,f)=>a+f.v,0))}</span></h3><p>Crate: ${esc(goodN(S.crateOf(k)))}, ${s?`sold to ${nm(s.buyer)} for ${s.price}`:'unsold'}. Needed: ${(NEEDS[k]||[]).map(n=>`${esc(goodN(n))} (${(M.got[k]||[]).includes(n)?'bought':'not bought'})`).join(', ')}.</p>
+      <table><tr><th style="width:18%">Stat</th><th style="width:10%">Change</th><th>Why</th></tr>${c.map(f=>`<tr><td>${STATS[f.i]}</td><td class="${f.v>0?'up':'dn'}">${sg(f.v)}</td><td>${esc(f.why)}</td></tr>`).join('')}</table>`}
+    if(man.length)h+=`<h3>Changes by the High Council</h3><p>${man.map(m=>`${STATS[m.i]} ${sg(m.v)}${m.why?` (${esc(m.why)})`:''}`).join(', ')}</p>`;
     h+=`</div>`;
   });
   return h+`</body></html>`;
@@ -493,6 +605,16 @@ function renderPanel(){
     <div class="btnrow" style="margin-top:8px"><button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="sound">${sound?'Sound on':'Sound off'}</button></div>
     <h3>PINs for the Cabinets</h3>
     ${showPins?`<div class="pins">${KEYS.map(k=>`<span>${nm(k)}</span><b>${esc((G.pins||{})[k]||'?')}</b>`).join('')}</div><button class="small" data-act="hidepins" style="margin-top:6px">Hide PINs</button>`:`<button class="small" data-act="showpins">Show PINs (not on the projector!)</button>`}
+    <h3>The referee</h3>
+    <p class="muted" style="font-size:13px;margin:0 0 6px">A banner appears on every screen.</p>
+    <select id="refnation"><option value="">Choose a nation</option>${KEYS.map(k=>`<option value="${k}"${refNation===k?' selected':''}>${nm(k)}</option>`).join('')}</select>
+    <input id="refwhy" placeholder="Reason (optional)" maxlength="80" style="margin-top:6px;width:100%" value="${esc(refWhy)}">
+    <div class="btnrow" style="margin-top:6px"><button class="small" data-ref="phone">Phone spotted: −1</button><button class="small" data-ref="b1">Bonus +1</button><button class="small" data-ref="b2">Bonus +2</button></div>
+    <h3>The Council Referendum</h3>
+    ${G.config&&G.config.poll?`<p class="muted" style="font-size:13px;margin:0 0 6px">${esc(G.config.poll.q)} (${G.config.poll.open?'open':'closed'})</p><div class="btnrow">${G.config.poll.open?'<button class="small" data-act="pollclose">Close the vote</button>':''}<button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="pollhide">Take it off the screens</button></div>`:''}
+    <select id="pollpick" style="margin-top:6px;width:100%">${POLLS.map((p,i)=>`<option value="${i}"${pollPick===String(i)?' selected':''}>${esc(p[0])}</option>`).join('')}<option value="custom"${pollPick==='custom'?' selected':''}>Write my own…</option></select>
+    <div id="pollcustom" class="${pollPick==='custom'?'':'hide'}" style="margin-top:6px"><input id="pollq" placeholder="Question" maxlength="120" style="width:100%" value="${esc(pollQ)}"><textarea id="pollopts" rows="4" placeholder="One answer per line (2 to 6)" style="width:100%;margin-top:4px">${esc(pollOpts)}</textarea></div>
+    <div class="btnrow" style="margin-top:6px"><button class="small" data-act="pollopen">Open this vote on every screen</button></div>
     <h3>Adjust a nation by hand</h3>
     <select id="adjnation"><option value="">Choose a nation</option>${KEYS.map(k=>`<option value="${k}"${openAdjust===k?' selected':''}>${nm(k)}</option>`).join('')}</select>
     ${openAdjust?`<div class="adjust" style="margin-top:8px">${STATS.map((s,i)=>`<div><span>${SHORT[i]} ${st[openAdjust][i]}</span><span><button class="small" data-adj="${i},-1" aria-label="${s} down">−</button><button class="small" data-adj="${i},1" aria-label="${s} up">+</button></span></div>`).join('')}</div>`:''}
@@ -506,6 +628,14 @@ function renderPanel(){
       <button class="small" data-act="leave">Leave this game</button></details>`;
 }
 async function setStart(start,speed){G.config=Object.assign({},G.config,speed?{start,speed}:{start});refresh(true);await update(ref(db,`games/${G.code}/config`),speed?{start,speed}:{start})}
+async function referee(kind){
+  refNation=$('#refnation')?.value||refNation;refWhy=$('#refwhy')?.value||'';
+  if(!refNation){toast('Choose a nation first.');return}
+  const why=refWhy.trim()||(kind==='phone'?'a phone in the Cabinet':'the Council liked what it saw');
+  const [i,v]=kind==='phone'?[1,-1]:kind==='b1'?[1,1]:[1,2];
+  await push(ref(db,`games/${G.code}/manual`),{k:refNation,i,v,why,at:serverTimestamp()}).catch(err=>toast(err.message));
+  refWhy='';if($('#refwhy'))$('#refwhy').value='';
+}
 async function panelAction(a){
   const c=G.config||{},sp=c.speed||1,el=elapsed();
   if(a==='start'){sound=true;beep(660,.2);await setStart(now(),1)}
@@ -517,6 +647,13 @@ async function panelAction(a){
   if(a==='showpins')showPins=true;
   if(a==='hidepins')showPins=false;
   if(a==='undo'){const ks=Object.keys(G.manual||{}).sort();if(ks.length)await remove(ref(db,`games/${G.code}/manual/${ks[ks.length-1]}`))}
+  if(a==='pollopen'){
+    const pick=$('#pollpick').value;let q,opts;
+    if(pick==='custom'){q=$('#pollq').value.trim();opts=$('#pollopts').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,6)}else[q,opts]=POLLS[+pick];
+    if(!q||opts.length<2){toast('Write a question and at least two answers.');return}
+    await update(ref(db,`games/${G.code}/config`),{poll:{id:Date.now(),q,opts,open:true}});return}
+  if(a==='pollclose'){await update(ref(db,`games/${G.code}/config/poll`),{open:false});return}
+  if(a==='pollhide'){await remove(ref(db,`games/${G.code}/config/poll`));return}
   if(a==='learned'){document.body.insertAdjacentHTML('beforeend',learnedHTML());return}
   if(a==='closelearn'){document.querySelector('.learned')?.remove();return}
   if(a==='export'){download(`assembly-results-${G.code}.html`,reportHTML(),'text/html');return}
@@ -534,6 +671,8 @@ document.addEventListener('click',e=>{
   if(t.id==='continue'){const s=LS.get('host',null);if(s)startHost(s.code,s.pins);return}
   if(t.id==='leave'){$('#panel')?.remove();$('#drawer')?.remove();panelOpen=false;leave();return}
   if(t.id==='togglepanel'){panelOpen=!panelOpen;$('#panel').classList.toggle('hide',!panelOpen);if(panelOpen)renderPanel();return}
+  if(t.dataset.vote!==undefined&&G.role==='team'){castVote(Number(t.dataset.vote));return}
+  if(t.dataset.ref&&G.role==='host'){referee(t.dataset.ref);return}
   if(t.dataset.act){panelAction(t.dataset.act).catch(err=>toast(err.message));return}
   if(t.dataset.adj&&openAdjust){const[i,v]=t.dataset.adj.split(',').map(Number);push(ref(db,`games/${G.code}/manual`),{k:openAdjust,i,v,at:serverTimestamp()}).catch(err=>toast(err.message));return}
 });
@@ -541,9 +680,13 @@ document.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='joinform')enterTeam($('#jcode').value,$('#jnation').value,$('#jpin').value,false);
   if(e.target.id==='answers')submitAnswers();
+  if(e.target.id==='deal')makeDeal(e.target);
+  if(e.target.id==='accept')sealDeal(e.target);
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='adjnation'){openAdjust=e.target.value||null;renderPanel();return}
+  if(e.target.id==='refnation'){refNation=e.target.value;return}
+  if(e.target.id==='pollpick'){pollPick=e.target.value;$('#pollcustom').classList.toggle('hide',e.target.value!=='custom');return}
   if(e.target.dataset.roll!==undefined&&G.role==='team'){
     if(elapsed()>=S.ROLL_AT){toast('The roll call closed when crisis 1 broke. Ask the High Council.');refresh(true);return}
     const r=S.rollOf(G.joined,G.nation);r[+e.target.dataset.roll]=e.target.checked;
@@ -553,6 +696,9 @@ document.addEventListener('change',e=>{
   if(b){const[k,i]=b.split(',');const v=parseInt(e.target.value,10);if(!isNaN(v))set(ref(db,`games/${G.code}/base/${k}/${i}`),v).catch(err=>toast(err.message))}
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='refwhy'){refWhy=e.target.value;return}
+  if(e.target.id==='pollq'){pollQ=e.target.value;return}
+  if(e.target.id==='pollopts'){pollOpts=e.target.value;return}
   const f=e.target.closest('#answers');if(!f||G.role!=='team')return;
   const p=S.phaseAt(elapsed());if(p.r>=0)LS.set(draftKey(p.r),readForm());
 });
