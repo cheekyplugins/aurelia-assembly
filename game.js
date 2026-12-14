@@ -81,8 +81,8 @@ const numw=n=>NUMW[n].toLowerCase();
 function landing(){
   G.role=null;masthead();
   $('#app').innerHTML=`<section class="hero">
-    <h1>The Assembly of the Coast</h1>
-    <p>${NUMW[ROUNDS.length]} crises. Eight nations. One clock that nobody can stop.</p>
+    <h1>The Assembly of the Coast.</h1>
+    <p>${NUMW[ROUNDS.length]} crises. Eight nations. One clock nobody can stop. Now with 40% more scandal.</p>
     <div class="choices">
       <button class="choice" id="go-host"><h2>Main screen</h2><span>For the High Council. Start a game and put it on the projector.</span></button>
       <button class="choice" id="go-join"><h2>Join as a Cabinet</h2><span>One laptop per nation. You need the game code and your nation's PIN.</span></button>
@@ -365,11 +365,12 @@ function finaleHTML(animate){
   const STEP=1.6,d=i=>animate?i*STEP:0;
   const ladder=list.slice(1).reverse().map((x,i)=>{const pos=8-i;return `<div class="lad${G.role==='team'&&x.k===G.nation?' me':''}" style="animation-delay:${d(i)}s"><span class="pos">${pos}</span><b>${nm(x.k)}</b><span class="lc ${x.c>0?'up':x.c<0?'dn':''}">${x.c>0?'+':''}${x.c}</span><span class="lt">${x.t}</span></div>`}).join('');
   const w=list[0],wd=animate?7*STEP+2.4:0;
-  const conf=animate?Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${wd+(i%7)*0.15}s;background:${['#C9A13B','#E2C36A','#F4EFE4','#B23A2F'][i%4]}"></i>`).join(''):'';
+  const conf=animate?Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${wd+(i%7)*0.15}s;background:${['#0071E3','#34C759','#FF9F0A','#FF375F','#BF5AF2'][i%5]}"></i>`).join(''):'';
   const aw=awardsData(list);
   return `<div class="finale"><div class="kick">The final reveal</div><h2>The High Council’s final ruling</h2><p class="xmas">Merry Christmas from the High Council of Aurelia</p>
     <p class="muted" style="margin:6px 0 18px">${NUMW[ROUNDS.length]} crises, one Bazaar, eight nations. From eighth place to first.</p>
     <div class="ladder">${ladder}</div>
+    <p class="onemore" style="animation-delay:${animate?Math.max(0,wd-1.6):0}s">And one more thing…</p>
     <div class="winner" style="animation-delay:${wd}s"><div class="confetti">${conf}</div><div class="kick">Leading the coast</div><h1>${nm(w.k)}</h1><div class="score">${w.t}</div><p>${w.c>0?'+':''}${w.c} since the Assembly opened</p></div>
     ${aw.length?`<div class="awards">${aw.map((a,i)=>`<div class="award" style="animation-delay:${animate?wd+2+i*0.6:0}s"><span class="kick">${esc(a[0])}</span><b>${a[1].map(nm).join(' and ')}</b><small>${esc(a[2])}</small></div>`).join('')}</div>`:''}
     ${G.role==='host'?`<div class="btnrow" style="justify-content:center;margin-top:22px"><button data-act="learned">What did we learn today? →</button></div>`:''}<div class="card" style="margin-top:18px;animation:none">${ROUNDS.map((_,r)=>{const R=S.roundResult(r,G.answers['r'+r]);return `<p style="margin:4px 0"><b>${esc(ROUNDS[r].name)}:</b> ${esc(ROUNDS[r].motion.split(':')[0])} ${R.passed?'passed':'failed'}, ${R.back.length} to ${R.opp.length}.</p>`}).join('')}<p style="margin:4px 0"><b>The Grand Bazaar:</b> ${S.marketResult(G.answers).done.length} of 8 crates changed hands.</p></div></div>`;
