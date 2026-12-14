@@ -7,7 +7,7 @@ export const NATIONS=[
 export const STATS=['Research','Prestige','Alliances','Infrastructure','Prosperity','Wellbeing'];
 export const SHORT=['Res','Pres','All','Infra','Pros','Well'];
 // Week 12. Starting stats: the Assembly of the Coast results, 1 December, with the Council's corrections. The main screen can change them before play.
-export const BASE={larenne:[61,93,62,61,66,62],ostrenne:[60,65,66,70,33,85],isendra:[82,65,67,65,60,57],meridon:[41,66,96,65,58,62],voskira:[58,61,68,77,63,47],korvane:[61,50,71,81,57,61],amarel:[60,64,62,64,32,88],vantaro:[61,65,67,47,72,62]};
+export const BASE={larenne:[61,103,69,59,64,72],ostrenne:[60,76,75,70,44,89],isendra:[87,72,76,65,56,60],meridon:[45,82,105,65,46,69],voskira:[56,70,81,81,62,52],korvane:[61,56,82,81,54,64],amarel:[60,71,72,65,28,97],vantaro:[61,70,76,51,62,69]};
 
 export const WEEK='Week 12';
 export const ROUNDS=[
