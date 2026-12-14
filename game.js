@@ -279,42 +279,61 @@ async function castVote(i){
 }
 
 // ---------- Council banners: fines and bonuses appear on every screen
-// ---------- The Mindful Moment: three minutes of calm, then the Minister for Wellbeing
-const ZEN_LEN=180,ZEN_FART=168,ZEN_LINES=['Close your eyes.','Breathe in… slowly.','And breathe out.','Let go of the action plan.','Let go of the Round-Up.','Let go of Larenne.','Feel the stillness of the coast.','Breathe in…','…and out.','Notice the silence.'];
-let zen=null;
+// ---------- The Mindful Moment: three minutes of calm, then the Minister for Wellbeing (sound on every laptop)
+const ZEN_LEN=185,ZEN_FADE=150,ZEN_FART=166;
+const ZEN_SCRIPT=[[1,'Welcome to your mindful moment, by order of the High Council.'],[10,'Close your eyes. Sit comfortably.'],[19,'Breathe in, slowly… and breathe out.'],[30,'Let your shoulders drop.'],[40,'Let go of your action plan.'],[50,'Let go of the Round-Up.'],[60,'Let go of your scores. They are only numbers.'],[71,'Breathe in… and out.'],[82,'Let go of Larenne.'],[93,'Imagine the coast of Aurelia. The waves. The gentle sea breeze.'],[106,'Breathe in… and out.'],[117,'Feel the peace of the Assembly.'],[128,'Nothing can disturb you now.'],[139,'Now, let us sit together… in perfect silence.']];
+let zen=null,AC_=null;
+function actx(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;if(!AC_||AC_.state==='closed')AC_=new A();if(AC_.state==='suspended')AC_.resume().catch(()=>{});return AC_}
+function unlockAudio(){actx();try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}}
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,{once:true,passive:true}));
+function zenVoice(){const v=(window.speechSynthesis&&speechSynthesis.getVoices())||[];const pick=n=>v.find(x=>n.test(x.name));return pick(/Google UK English Female|Serena|Kate|Martha|Stephanie|Sonia|Libby|Hazel/)||v.find(x=>/en-GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null}
+function zenSay(t){if(!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/…/g,', '));const v=zenVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='en-GB';u.rate=.78;u.pitch=.9;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
 function zenOverlay(){
-  return `<div class="zen" id="zen"><div class="zencircle"></div><p class="zentext" id="zentext">Close your eyes.</p><p class="zensub">${G.role==='host'?'A mindful moment, by order of the High Council':'Close the laptop lid halfway. Close your eyes.'}</p>${G.role==='host'?'<button class="ghost small zenclose" data-act="zenclose">End</button>':''}</div>`;
+  return `<div class="zen" id="zen"><div class="zencircle"></div><p class="zentext" id="zentext">Close your eyes.</p><p class="zensub">${G.role==='host'?'A mindful moment, by order of the High Council':'Turn your volume up. Then close your eyes.'}</p><button class="zentap" id="zentap" hidden>Tap to switch the sound on</button>${G.role==='host'?'<button class="ghost small zenclose" data-act="zenclose">End</button>':''}</div>`;
 }
 function zenStart(at){
   zenStop();document.body.insertAdjacentHTML('beforeend',zenOverlay());
-  zen={at,timers:[],ctx:null,nodes:[]};
-  const left=Math.max(0,ZEN_LEN-(now()-at)/1000);
-  let li=0;const tick=()=>{const t=(now()-at)/1000;const el=$('#zentext');if(!el)return;
-    if(t>=ZEN_FART-14&&t<ZEN_FART){el.textContent='Stillness…'}else if(t<ZEN_FART){el.textContent=ZEN_LINES[li++%ZEN_LINES.length]}};
-  tick();zen.timers.push(setInterval(tick,9000));
-  zen.timers.push(setTimeout(zenStop,left*1000));
-  if(G.role==='host'){zenMusic(at);const f=ZEN_FART-(now()-at)/1000;if(f>0)zen.timers.push(setTimeout(zenFart,f*1000))}
+  zen={at,timers:[],nodes:[],fired:false};
+  const el=()=>(now()-at)/1000,later=(s,fn)=>{const d=(s-el())*1000;if(d>=0)zen.timers.push(setTimeout(fn,d))};
+  const past=ZEN_SCRIPT.filter(([s])=>s<=el()).pop();if(past)$('#zentext').textContent=past[1];
+  ZEN_SCRIPT.forEach(([s,t])=>later(s,()=>{const e=$('#zentext');if(e)e.textContent=t;zenSay(t)}));
+  later(ZEN_FADE+2,()=>{const e=$('#zentext');if(e)e.textContent='Stillness…'});
+  later(ZEN_FART,zenFart);
+  zen.timers.push(setTimeout(zenStop,Math.max(0,ZEN_LEN-el())*1000));
+  zenMusic();
+  setTimeout(()=>{const c=actx();const b=$('#zentap');if(b&&c&&c.state!=='running'){b.hidden=false;b.onclick=()=>{unlockAudio();c.resume().then(()=>{b.hidden=true;if(zen&&!zen.out)zenMusic()})}}},600);
 }
 function zenStop(){
+  try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
   if(!zen){$('#zen')?.remove();return}
   zen.timers.forEach(t=>{clearInterval(t);clearTimeout(t)});
-  try{zen.nodes.forEach(n=>n.stop&&n.stop());zen.ctx&&zen.ctx.close()}catch(e){}
+  try{zen.nodes.forEach(n=>{try{n.stop()}catch(e){}});zen.out&&zen.out.disconnect()}catch(e){}
   zen=null;$('#zen')?.remove();
 }
-function zenMusic(at){
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-  const c=new AC();zen.ctx=c;const out=c.createGain();zen.out=out;out.gain.value=0;out.connect(c.destination);
-  const t0=c.currentTime,elapsedS=(now()-at)/1000,fadeAt=Math.max(0,ZEN_FART-14-elapsedS);
-  out.gain.linearRampToValueAtTime(.18,t0+4);out.gain.setValueAtTime(.18,t0+fadeAt);out.gain.linearRampToValueAtTime(0,t0+fadeAt+8);
-  [[110,0],[164.8,.3],[220,.6],[277.2,.9]].forEach(([f,ph])=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f;
-    const g=c.createGain();g.gain.value=.25;const l=c.createOscillator();l.frequency.value=.07+ph*.05;const lg=c.createGain();lg.gain.value=.2;l.connect(lg);lg.connect(g.gain);
+function zenMusic(){
+  const c=actx();if(!c||c.state!=='running'||!zen)return;
+  const out=c.createGain();zen.out=out;out.gain.value=0;out.connect(c.destination);
+  const t0=c.currentTime,e=(now()-zen.at)/1000,fadeIn=Math.max(0,ZEN_FADE-e);
+  out.gain.linearRampToValueAtTime(.5,t0+4);if(fadeIn>0)out.gain.setValueAtTime(.5,t0+fadeIn);out.gain.linearRampToValueAtTime(0,t0+fadeIn+10);
+  // warm pad
+  [[110,0],[164.8,.3],[220,.6],[277.2,.9],[329.6,1.2]].forEach(([f,ph])=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f;
+    const g=c.createGain();g.gain.value=.12;const l=c.createOscillator();l.frequency.value=.06+ph*.04;const lg=c.createGain();lg.gain.value=.08;l.connect(lg);lg.connect(g.gain);
     o.connect(g);g.connect(out);o.start();l.start();zen.nodes.push(o,l)});
+  // soft singing-bowl chimes on a pentatonic scale
+  const notes=[440,493.9,554.4,659.3,740,880];
+  for(let s=3;s<fadeIn;s+=5+Math.random()*4){const f=notes[Math.floor(Math.random()*notes.length)],ts=t0+s;
+    [1,2.76].forEach((m,i)=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f*m;const g=c.createGain();g.gain.setValueAtTime(0,ts);g.gain.linearRampToValueAtTime(i?.03:.12,ts+.02);g.gain.exponentialRampToValueAtTime(.0001,ts+6);o.connect(g);g.connect(out);o.start(ts);o.stop(ts+6.1);zen.nodes.push(o)})}
 }
-function zenFart(){if(!zen||zen.fired)return;zen.fired=true;if(zen.out&&zen.ctx){zen.out.gain.cancelScheduledValues(zen.ctx.currentTime);zen.out.gain.setTargetAtTime(0,zen.ctx.currentTime,.05)}const el=$('#zentext');if(el)el.textContent='Stillness…';setTimeout(fart,900)}
+function zenFart(){
+  if(!zen||zen.fired)return;zen.fired=true;zen.timers.forEach(t=>clearTimeout(t));zen.timers=[setTimeout(zenStop,20000)];
+  try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
+  const c=actx();if(zen.out&&c){zen.out.gain.cancelScheduledValues(c.currentTime);zen.out.gain.setTargetAtTime(0,c.currentTime,.05)}
+  const e=$('#zentext');if(e)e.textContent='Stillness…';setTimeout(fart,900);
+}
 function fart(){
-  const c=(zen&&zen.ctx)||new (window.AudioContext||window.webkitAudioContext)();if(c.state==='suspended')c.resume();
+  const c=actx();if(!c)return;
   const t=c.currentTime+.05,D=2.6;
-  const comp=c.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=6;const master=c.createGain();master.gain.value=1.6;master.connect(comp);comp.connect(c.destination);
+  const comp=c.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=6;const master=c.createGain();master.gain.value=1.8;master.connect(comp);comp.connect(c.destination);
   const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(900,t);lp.frequency.linearRampToValueAtTime(380,t+D);lp.Q.value=4;lp.connect(master);
   const o=c.createOscillator();o.type='sawtooth';const amp=c.createGain();amp.gain.value=0;o.connect(amp);amp.connect(lp);
   let f=118;for(let s=0;s<D;s+=.035){f=Math.max(48,f*(.985+Math.random()*.02)-0.4);o.frequency.setValueAtTime(f+Math.random()*18,t+s)}
@@ -324,18 +343,20 @@ function fart(){
   const n=c.createBufferSource();n.buffer=nb;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=300;bp.Q.value=.8;const ng=c.createGain();ng.gain.setValueAtTime(.35,t);ng.gain.linearRampToValueAtTime(0,t+D);n.connect(bp);bp.connect(ng);ng.connect(lp);
   const sq=c.createOscillator();sq.type='square';const sg=c.createGain();sg.gain.value=0;sq.frequency.setValueAtTime(210,t+D);sq.frequency.linearRampToValueAtTime(320,t+D+.25);sg.gain.setValueAtTime(.25,t+D);sg.gain.linearRampToValueAtTime(0,t+D+.28);sq.connect(sg);sg.connect(lp);
   o.start(t);o.stop(t+D+.05);n.start(t);n.stop(t+D);sq.start(t+D);sq.stop(t+D+.3);
-  setTimeout(()=>{const el=$('#zentext');if(el){el.innerHTML='The High Council apologises.<br><small>That was the Minister for Wellbeing.</small>';$('#zen')?.classList.add('after')}},(D+.6)*1000);
+  setTimeout(()=>{const el=$('#zentext');if(el){el.innerHTML='The High Council apologises.<br><small>That was the Minister for Wellbeing.</small>';$('#zen')?.classList.add('after')}
+    setTimeout(()=>zenSay('The High Council apologises. That was the Minister for Wellbeing.'),600)},(D+.6)*1000);
 }
 document.addEventListener('keydown',e=>{
   if(!zen||G.role!=='host')return;
-  if(e.key==='f'||e.key==='F'){e.preventDefault();zenFart()}
+  if(e.key==='f'||e.key==='F'){e.preventDefault();if(!zen.fired){const at=zen.at;zenFart();update(ref(db,`games/${G.code}/config/zen`),{fart:now(),at,id:at}).catch(()=>{})}}
   if(e.key==='Escape'){zenStop();remove(ref(db,`games/${G.code}/config/zen`)).catch(()=>{})}
 });
 function announceZen(){
   const Z=G.config&&G.config.zen;
   if(!Z){if(zenSeen===null)zenSeen=0;else if(zen){zenSeen=0;zenStop()}return}
-  if(Z.id===zenSeen)return;const first=zenSeen===null;zenSeen=Z.id;
-  if((now()-Z.at)/1000<ZEN_LEN&&!(first&&G.role==='host'))zenStart(Z.at);
+  if(Z.id!==zenSeen){const first=zenSeen===null;zenSeen=Z.id;
+    if((now()-Z.at)/1000<ZEN_LEN&&!(first&&G.role==='host'))zenStart(Z.at)}
+  if(Z.fart&&zen&&!zen.fired&&zen.at===Z.at)zenFart();
 }
 
 function crackerHTML(i){const j=JOKES[i%JOKES.length];return `<span class="kick">Christmas cracker</span><b>${esc(j[0])}</b><span class="punch">${esc(j[1])}</span>`}
@@ -691,7 +712,7 @@ function renderPanel(){
     <div class="btnrow" style="margin-top:6px"><button class="small" data-ref="phone">Phone spotted: −1</button><button class="small" data-ref="b1">Bonus +1</button><button class="small" data-ref="b2">Bonus +2</button></div>
     <h3>Christmas</h3>
     <div class="btnrow"><button class="small" data-act="cracker">Pull a Christmas cracker</button><button class="small" data-act="zen">A mindful moment (3 min)</button></div>
-    <p class="muted" style="font-size:13px;margin:6px 0 0">Turn the projector volume up first. Press F on this laptop to bring the moment forward.</p>
+    <p class="muted" style="font-size:13px;margin:6px 0 0">The music, voice and grand finale play on the team laptops: tell everyone to turn their volume up. Press F on this laptop to fire the finale early, Esc to end.</p>
     <h3>The Council Referendum</h3>
     ${G.config&&G.config.poll?`<p class="muted" style="font-size:13px;margin:0 0 6px">${esc(G.config.poll.q)} (${G.config.poll.open?'open':'closed'})</p><div class="btnrow">${G.config.poll.open?'<button class="small" data-act="pollclose">Close the vote</button>':''}<button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="pollhide">Take it off the screens</button></div>`:''}
     <select id="pollpick" style="margin-top:6px;width:100%">${POLLS.map((p,i)=>`<option value="${i}"${pollPick===String(i)?' selected':''}>${esc(p[0])}</option>`).join('')}<option value="custom"${pollPick==='custom'?' selected':''}>Write my own…</option></select>
