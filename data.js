@@ -7,7 +7,7 @@ export const NATIONS=[
 export const STATS=['Research','Prestige','Alliances','Infrastructure','Prosperity','Wellbeing'];
 export const SHORT=['Res','Pres','All','Infra','Pros','Well'];
 // Week 13 (last session before Christmas). Starting stats: Week 12 results plus Ostrenne's +15 Council correction.
-export const BASE={larenne:[61,103,69,59,64,72],ostrenne:[60,76,75,70,44,89],isendra:[87,72,76,65,56,60],meridon:[45,82,105,65,46,69],voskira:[56,70,81,81,62,52],korvane:[61,56,82,81,54,64],amarel:[60,71,72,65,28,97],vantaro:[61,70,76,51,62,69]};
+export const BASE={larenne:[61,103,69,59,64,72],isendra:[87,72,77,65,56,60],ostrenne:[60,77,75,70,44,90],meridon:[45,82,106,65,46,70],voskira:[56,70,81,81,62,52],korvane:[61,56,82,81,54,64],amarel:[60,71,72,65,28,98],vantaro:[61,70,76,51,61,70]}; // Week 13 final: Week 12 game + Ostrenne +15 + action plans (Geraldine, 14 Dec)
 
 export const WEEK='Week 13 · the last Assembly before Christmas';
 // Per crisis: Cabinet session length, when the twist lands, the step cards, and the stakes (every point in the crisis is multiplied).
