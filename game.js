@@ -281,34 +281,24 @@ async function castVote(i){
 // ---------- Council banners: fines and bonuses appear on every screen
 // ---------- The High Council soundboard: plays on every laptop
 const SFX={
-  cat:{l:'Cat',e:'🐱',c:'Meow.'},horn:{l:'Air horn',e:'📯',c:'Honk.'},trombone:{l:'Sad trombone',e:'🎺',c:'Wah wah wah waaah.'},
-  rimshot:{l:'Ba-dum-tss',e:'🥁',c:'Ba-dum-tss.'},crickets:{l:'Crickets',e:'🦗',c:'…'},bells:{l:'Sleigh bells',e:'🔔',c:'Jingle.'},
-  hoho:{l:'Santa',e:'🎅',c:'Ho ho ho!'},mariah:{l:'Mariah mode',e:'❄️',c:''}};
+  cat:{l:'Cat',e:'🐱',c:'Meow.'},fart:{l:'Parp',e:'💨',c:'Pardon.'},laugh:{l:'Laughter',e:'😂',c:'Ha!'},applause:{l:'Applause',e:'👏',c:'Bravo.'},
+  fanfare:{l:'Fanfare',e:'🎺',c:'Ta-da!'},whoops:{l:'Whoops',e:'📉',c:'Whoops.'},gong:{l:'Gong',e:'🔔',c:'Bonggg.'},
+  snore:{l:'Snore',e:'😴',c:'Zzz.'},burp:{l:'Burp',e:'🫢',c:'Excuse me.'},hoho:{l:'Santa',e:'🎅',c:'Ho ho ho!'},mariah:{l:'Mariah mode',e:'❄️',c:''}};
+const SFX_FILES=['cat','fart','laugh','applause','fanfare','whoops','gong','snore','burp','bell'];
 const MARIAH_URL='https://www.youtube.com/results?search_query=Mariah+Carey+All+I+Want+for+Christmas+Is+You+official+video';
-let sfxSeen=null;
-function nz(c,D){const b=c.createBuffer(1,Math.ceil(c.sampleRate*D),c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const n=c.createBufferSource();n.buffer=b;return n}
-function sfxOut(c,v=.9){const comp=c.createDynamicsCompressor();const g=c.createGain();g.gain.value=v;g.connect(comp);comp.connect(c.destination);return g}
-function tone(c,out,{type='sine',f,f2,t,d,v=.5,a=.01,filt}){const o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);if(filt){filt.connect(out);g.connect(filt)}else g.connect(out);o.start(t);o.stop(t+d+.05);return o}
+let sfxSeen=null;const BUF={},BUFP={};
+function loadSfx(n){const c=actx();if(!c)return Promise.resolve(null);if(BUFP[n])return BUFP[n];
+  BUFP[n]=fetch(`sfx/${n}.mp3`).then(r=>r.arrayBuffer()).then(ab=>new Promise((ok,no)=>c.decodeAudioData(ab,ok,no))).then(b=>BUF[n]=b).catch(()=>{delete BUFP[n];return null});return BUFP[n]}
+function preloadSfx(){SFX_FILES.forEach(loadSfx)}
+document.addEventListener('pointerdown',preloadSfx,{once:true,passive:true});
+async function playFile(n,vol=1){const c=actx();if(!c)return false;const b=BUF[n]||await loadSfx(n);if(!b)return false;
+  const s=c.createBufferSource();s.buffer=b;const g=c.createGain();g.gain.value=vol;s.connect(g);g.connect(c.destination);s.start();return true}
 const PLAY={
-  cat(c,out,t){[[0,620,1],[0.95,700,1.15]].forEach(([s,p,len])=>{const o=c.createOscillator();o.type='sawtooth';const bp=c.createBiquadFilter();bp.type='bandpass';bp.Q.value=6;const g=c.createGain();const T=t+s;
-    o.frequency.setValueAtTime(p*.8,T);o.frequency.linearRampToValueAtTime(p*1.25,T+len*.35);o.frequency.linearRampToValueAtTime(p*.7,T+len);
-    bp.frequency.setValueAtTime(700,T);bp.frequency.linearRampToValueAtTime(1800,T+len*.35);bp.frequency.linearRampToValueAtTime(900,T+len);
-    g.gain.setValueAtTime(0,T);g.gain.linearRampToValueAtTime(.9,T+.08);g.gain.setValueAtTime(.9,T+len*.6);g.gain.linearRampToValueAtTime(0,T+len);
-    o.connect(bp);bp.connect(g);g.connect(out);o.start(T);o.stop(T+len+.05)})},
-  horn(c,out,t){[[0,.22],[.3,.22],[.6,1.1]].forEach(([s,d])=>[415,420,622].forEach(f=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;const g=c.createGain();g.gain.setValueAtTime(0,t+s);g.gain.linearRampToValueAtTime(.22,t+s+.02);g.gain.setValueAtTime(.22,t+s+d-.03);g.gain.linearRampToValueAtTime(0,t+s+d);o.connect(g);g.connect(out);o.start(t+s);o.stop(t+s+d+.02)}))},
-  trombone(c,out,t){const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;lp.connect(out);
-    [[293.7,0,.5],[277.2,.55,.5],[261.6,1.1,.5],[246.9,1.65,1.6]].forEach(([f,s,d],i)=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;if(i===3){const l=c.createOscillator();l.frequency.value=6;const lg=c.createGain();lg.gain.value=6;l.connect(lg);lg.connect(o.frequency);l.start(t+s);l.stop(t+s+d)}
-      const g=c.createGain();g.gain.setValueAtTime(0,t+s);g.gain.linearRampToValueAtTime(.45,t+s+.06);g.gain.setValueAtTime(.45,t+s+d-.15);g.gain.linearRampToValueAtTime(0,t+s+d);o.connect(g);g.connect(lp);o.start(t+s);o.stop(t+s+d+.02)})},
-  rimshot(c,out,t){tone(c,out,{f:220,f2:90,t,d:.25,v:.9});tone(c,out,{f:160,f2:70,t:t+.22,d:.35,v:.9});
-    const n=nz(c,1.2),hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=6500;const g=c.createGain();g.gain.setValueAtTime(.7,t+.6);g.gain.exponentialRampToValueAtTime(.001,t+1.8);n.connect(hp);hp.connect(g);g.connect(out);n.start(t+.6);n.stop(t+1.8)},
-  crickets(c,out,t){for(let k=0;k<6;k++){const T=t+k*.75+Math.random()*.1;for(let j=0;j<3;j++)tone(c,out,{f:4400,t:T+j*.07,d:.05,v:.25,a:.005})}},
-  bells(c,out,t){for(let s=0;s<2.8;s+=.11){const T=t+s+Math.random()*.03;const n=nz(c,.12),hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=7000;const g=c.createGain();g.gain.setValueAtTime(.35,T);g.gain.exponentialRampToValueAtTime(.001,T+.12);n.connect(hp);hp.connect(g);g.connect(out);n.start(T);n.stop(T+.13);
-    tone(c,out,{f:2500+Math.random()*2500,t:T,d:.25,v:.08,a:.002})}},
-  hoho(c,out,t){if(!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Ho! Ho! Ho! Merry Christmas, ministers!');const v=zenVoice();if(v)u.voice=v;u.pitch=.1;u.rate=.75;speechSynthesis.speak(u)}catch(e){}},
-  mariah(c,out,t){PLAY.bells(c,out,t)}
+  hoho(){if(!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Ho! Ho! Ho! Merry Christmas, ministers!');const v=zenVoice();if(v)u.voice=v;u.pitch=.1;u.rate=.75;speechSynthesis.speak(u)}catch(e){}},
+  mariah(){playFile('bell');setTimeout(()=>playFile('bell',.8),700);setTimeout(()=>playFile('bell',.6),1400)}
 };
 function playSfx(k){const c=actx();const S_=SFX[k];if(!S_)return;
-  if(c&&c.state==='running'&&PLAY[k]){try{PLAY[k](c,sfxOut(c),c.currentTime+.03)}catch(e){}}
+  try{if(PLAY[k])PLAY[k]();else playFile(k)}catch(e){}
   document.querySelectorAll('.sfxpop,.defrost').forEach(x=>x.remove());
   if(k==='mariah'){document.body.insertAdjacentHTML('beforeend',`<div class="defrost">${Array.from({length:60},()=>`<i style="left:${Math.random()*100}%;animation-delay:${-Math.random()*6}s;animation-duration:${4+Math.random()*4}s;font-size:${12+Math.random()*22}px">❄</i>`).join('')}<div class="defrostcard"><span class="kick">Breaking news</span><b>Mariah Carey has defrosted.</b><small>It is officially Christmas in Aurelia.</small></div></div>`);setTimeout(()=>$('.defrost')?.remove(),14000);return}
   document.body.insertAdjacentHTML('beforeend',`<div class="sfxpop"><span>${S_.e}</span><b>${esc(S_.c)}</b></div>`);setTimeout(()=>$('.sfxpop')?.remove(),2600);
@@ -337,7 +327,7 @@ function zenStart(at){
   later(ZEN_FADE+2,()=>{const e=$('#zentext');if(e)e.textContent='Stillness…'});
   later(ZEN_FART,zenFart);
   zen.timers.push(setTimeout(zenStop,Math.max(0,ZEN_LEN-el())*1000));
-  zenMusic();
+  zenMusic();loadSfx('fart');
   setTimeout(()=>{const c=actx();const b=$('#zentap');if(b&&c&&c.state!=='running'){b.hidden=false;b.onclick=()=>{unlockAudio();c.resume().then(()=>{b.hidden=true;if(zen&&!zen.out)zenMusic()})}}},600);
 }
 function zenStop(){
@@ -365,7 +355,7 @@ function zenFart(){
   if(!zen||zen.fired)return;zen.fired=true;zen.timers.forEach(t=>clearTimeout(t));zen.timers=[setTimeout(zenStop,20000)];
   try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
   const c=actx();if(zen.out&&c){zen.out.gain.cancelScheduledValues(c.currentTime);zen.out.gain.setTargetAtTime(0,c.currentTime,.05)}
-  const e=$('#zentext');if(e)e.textContent='Stillness…';setTimeout(fart,900);
+  const e=$('#zentext');if(e)e.textContent='Stillness…';loadSfx('fart');setTimeout(async()=>{const ok=await playFile('fart',1);if(!ok)fart();else zenAfter(2.1)},900);
 }
 function fart(){
   const c=actx();if(!c)return;
@@ -380,6 +370,9 @@ function fart(){
   const n=c.createBufferSource();n.buffer=nb;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=300;bp.Q.value=.8;const ng=c.createGain();ng.gain.setValueAtTime(.35,t);ng.gain.linearRampToValueAtTime(0,t+D);n.connect(bp);bp.connect(ng);ng.connect(lp);
   const sq=c.createOscillator();sq.type='square';const sg=c.createGain();sg.gain.value=0;sq.frequency.setValueAtTime(210,t+D);sq.frequency.linearRampToValueAtTime(320,t+D+.25);sg.gain.setValueAtTime(.25,t+D);sg.gain.linearRampToValueAtTime(0,t+D+.28);sq.connect(sg);sg.connect(lp);
   o.start(t);o.stop(t+D+.05);n.start(t);n.stop(t+D);sq.start(t+D);sq.stop(t+D+.3);
+  zenAfter(D);
+}
+function zenAfter(D){
   setTimeout(()=>{const el=$('#zentext');if(el){el.innerHTML='The High Council apologises.<br><small>That was the Minister for Wellbeing.</small>';$('#zen')?.classList.add('after')}
     setTimeout(()=>zenSay('The High Council apologises. That was the Minister for Wellbeing.'),600)},(D+.6)*1000);
 }
