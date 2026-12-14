@@ -283,7 +283,7 @@ async function castVote(i){
 let vidSeen=null;
 function playVillain(){
   $('#vidov')?.remove();
-  document.body.insertAdjacentHTML('beforeend',`<div class="vidov" id="vidov"><video src="media/villain.mp4" playsinline autoplay></video><button class="ghost small vidclose">Close</button></div>`);
+  document.body.insertAdjacentHTML('beforeend',`<div class="vidov" id="vidov"><video src="media/news.mp4" playsinline autoplay></video><button class="ghost small vidclose">Close</button></div>`);
   const ov=$('#vidov'),v=ov.querySelector('video');
   const close=()=>{v.pause();ov.remove()};
   v.onended=()=>setTimeout(close,600);ov.querySelector('.vidclose').onclick=close;
@@ -530,7 +530,7 @@ function contentMain(p){
   if(p.k==='wait'){
     if(host){
       const joined=KEYS.filter(k=>G.joined[k]);
-      return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div><button class="villain" data-act="villain" aria-label="Play the message"><img src="media/villain.jpg" alt=""><span class="vplay">▶</span><span class="vcap">A message for the Assembly</span></button>
+      return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div><button class="villain" data-act="villain" aria-label="Play Aurelian News"><img src="media/news.jpg" alt=""><span class="vplay">▶</span><span class="vcap">Aurelian News · Channel 13</span></button>
         <div class="tiles">${NATIONS.map(n=>`<div class="tile ${G.joined[n.k]?'on':''}"><b>${n.n}</b><span class="muted">${G.joined[n.k]?'Seated':'Waiting'}</span></div>`).join('')}</div>
         <p class="muted" style="margin-top:16px">${joined.length} of 8 Cabinets seated. Open the teacher controls (bottom right) to see the PINs and start the clock.</p>`+rollHostHTML()+rulesHTML();
     }
@@ -755,7 +755,7 @@ function renderPanel(){
     <div class="btnrow" style="margin-top:6px"><button class="small" data-ref="phone">Phone spotted: −1</button><button class="small" data-ref="b1">Bonus +1</button><button class="small" data-ref="b2">Bonus +2</button></div>
     <h3>Christmas</h3>
     <div class="btnrow"><button class="small" data-act="cracker">Pull a Christmas cracker</button><button class="small" data-act="zen">A mindful moment (3 min)</button></div>
-    <div class="btnrow" style="margin-top:10px"><button class="small" data-act="villain">▶ Play the villain's message here</button><button class="small ghost" data-act="villainall">▶ Play it on every team laptop</button></div>
+    <div class="btnrow" style="margin-top:10px"><button class="small" data-act="villain">▶ Play Aurelian News here</button><button class="small ghost" data-act="villainall">▶ Play the news on every team laptop</button></div>
     <h3 style="margin:14px 0 6px">The High Council soundboard <small class="muted">(plays on every laptop)</small></h3><div class="btnrow sfxrow">${Object.entries(SFX).map(([k,x])=>`<button class="small ghost" data-act="sfx:${k}">${x.e} ${x.l}</button>`).join('')}</div>
     <p class="muted" style="font-size:13px;margin:6px 0 0">The music, voice and grand finale play on the team laptops: tell everyone to turn their volume up. Press F on this laptop to fire the finale early, Esc to end.</p>
     <h3>The Council Referendum</h3>
