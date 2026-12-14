@@ -171,12 +171,12 @@ function stepsHTML(p){
   return `<span>Crisis ${p.r+1} of ${ROUNDS.length}</span>`+order.map((k,j)=>`<span class="${j===i?'now':j<i?'done':''}">${lab[k]}</span>`).join('');
 }
 
-function newsHTML(p){
+function newsHTML(p,noStakes){
   const R=ROUNDS[p.r],el=elapsed();
   const twist=(p.k==='cabinet'&&el-p.s>=S.twistAt(p.r))||p.k==='answer';
   let h='';
   if(p.r>0){const prev=S.roundResult(p.r-1,G.answers['r'+(p.r-1)]);h+=`<div class="carry">${esc(prev.passed?CARRY[p.r-1].pass:CARRY[p.r-1].fail)}</div>`}
-  if(S.stakes(p.r)>1)h+=`<div class="stakes">Double stakes: every point in this crisis counts ×${S.stakes(p.r)}</div>`;
+  if(S.stakes(p.r)>1&&!noStakes)h+=`<div class="stakes">Double stakes: every point in this crisis counts ×${S.stakes(p.r)}</div>`;
   h+=`<div class="card news"><span class="kick">Crisis ${p.r+1} of ${ROUNDS.length} · ${esc(R.kind)}</span><h2>${esc(R.name)}</h2><p>${esc(R.news)}</p></div>`;
   if(twist)h+=`<div class="twist">Breaking: ${esc(R.twist)}</div>`;
   h+=`<div class="motion"><b>The joint motion before the Assembly</b><p style="margin:6px 0 0">${esc(R.motion)}</p><p class="rules" style="margin:8px 0 0">It passes if five or more nations back it.</p></div>`;
@@ -216,7 +216,7 @@ function marketTeamHTML(){
     <li><b>Buying:</b> your envoy haggles at the seller’s table, memorises the code, runs back and types it in here. That seals the deal.</li>
     <li>Each crate can be sold <b>once</b>. Two nations want every crate. Whoever seals first gets it.</li>
   </ol>
-  <p class="rules" style="margin:8px 0 0">Our crate: ${sold?`<b>sold to ${nm(sold.buyer)}${sold.price?' for '+sold.price:', free'}</b>`:'not sold yet'}. Our needs: ${(NEEDS[k]||[]).map(n=>`${esc(goodN(n))} ${got.includes(n)?'✓ bought':'— still needed'}`).join(' · ')}.</p></div>`+marketBoardHTML();
+  <p class="rules" style="margin:8px 0 0">Our crate: ${sold?`<b>sold to ${nm(sold.buyer)}${sold.price?' for '+sold.price:', free'}</b>`:'not sold yet'}. Our needs: ${(NEEDS[k]||[]).map(n=>`${esc(goodN(n))} ${got.includes(n)?'bought':'still needed'}`).join(' · ')}.</p></div>`+marketBoardHTML();
 }
 function marketFormHTML(){
   const k=G.nation,c=S.crateOf(k),buyers=KEYS.filter(b=>(NEEDS[b]||[]).includes(c));
@@ -313,7 +313,7 @@ function facStep(p,el){const m=el-p.s;return facSteps(p.r).findIndex(([a,b])=>m>
 function facCardHTML(p,el){
   const i=facStep(p,el);
   const T=TECHNIQUES[p.r]||{};
-  return `<div class="card faccard"><span class="kick">The facilitator’s card · this crisis’s technique: ${esc(T.name||'')}</span><div class="flow three">${facSteps(p.r).map(([a,b,t,d],j)=>`<div class="${j===i?'nowstep':j<i?'donestep':''}"><b>${t}</b><span>Minutes ${a}–${b}</span><small>${esc(d)}</small></div>`).join('')}</div>
+  return `<div class="card faccard"><h3 class="cardtitle">The facilitator’s card</h3><div class="flow three">${facSteps(p.r).map(([a,b,t,d],j)=>`<div class="${j===i?'nowstep':j<i?'donestep':''}"><b>${t}</b><span>Minutes ${a}–${b}</span><small>${esc(d)}</small></div>`).join('')}</div>
     <p class="rules" style="margin:12px 0 0"><b>The observer</b> stays silent for the whole session and watches the facilitator: ${OBSERVE.map(o=>o.toLowerCase()).join('; ')}. In the answer window the observer rates the facilitator and gives one tip.</p></div>`;
 }
 function awardsData(list){
@@ -413,9 +413,9 @@ function contentMain(p){
     return verdictHTML(R)+`<div class="results" style="grid-template-columns:minmax(0,1fr)">${resultCard(G.nation,R,0)}</div><p class="muted">Everyone's results are on the main screen.</p>`;
   }
   // news, cabinet, answer
-  let h=newsHTML(p);
+  let h=host&&p.k==='cabinet'?(S.stakes(p.r)>1?`<div class="stakes">Double stakes: every point in this crisis counts ×${S.stakes(p.r)}</div>`:'')+facCardHTML(p,elapsed())+newsHTML(p,true):newsHTML(p);
   if(!host)h+=`<div class="brief"><h3>For ${nm(G.nation)}'s eyes only</h3><p style="margin:0">${esc(ROUNDS[p.r].b[G.nation])}</p></div>`;
-  if(p.k==='cabinet')h+=facCardHTML(p,elapsed());
+  if(p.k==='cabinet'&&!host)h+=facCardHTML(p,elapsed());
   if(host&&p.k==='answer')h+=`<div class="card"><span class="kick">The answer window is open</span><p style="margin:4px 0 0">The choices are now on every Cabinet’s laptop. Answers close when the reveal begins: the green names on the right are in.</p></div>`;
   return h;
 }
