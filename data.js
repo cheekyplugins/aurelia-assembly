@@ -106,3 +106,22 @@ export const POLLS=[
  ['The Union’s New Year’s resolution?',['Submit the Round-Up on time','Tick every box','Stop arguing about 4G','Fewer crises, more biscuits']],
  ['What should the High Council get for Christmas?',['A holiday','A calculator','A stapler for the action plans','Eight thank-you letters']]
 ];
+// Christmas crackers: pulled from Teacher controls, shown on every screen. Question, then punchline.
+export const JOKES=[
+ ['What do you call a cat on the beach at Christmas?','Sandy Claws.'],
+ ['How does a sheep say Merry Christmas?','Fleece Navidad.'],
+ ['Why was the Christmas tree so bad at knitting?','It kept dropping its needles.'],
+ ['What do elves learn at school?','The elf-abet.'],
+ ['Why did Santa’s helper go to the doctor?','Low elf-esteem.'],
+ ['What do you get if you cross a snowman with a vampire?','Frostbite.'],
+ ['What did Adam say the day before Christmas?','It’s Christmas, Eve.'],
+ ['Who delivers presents to dogs?','Santa Paws.'],
+ ['What do snowmen eat for breakfast?','Frosted flakes.'],
+ ['Why does Santa only go down chimneys?','Because it soots him.'],
+ ['What’s Larenne’s favourite carol this week?','Silent Night.'],
+ ['Why did the joint motion bring a Christmas jumper?','It needed five backers to stay warm.'],
+ ['What does the High Council sing at Christmas?','Deck the halls with Round-Ups, ticked please.'],
+ ['Why did the Grand Bazaar sell out of tinsel?','Two nations wanted every crate.'],
+ ['What do you call Santa when he stops moving?','Santa Pause.'],
+ ['Why are Christmas trees so fond of the past?','Because the present’s beneath them.']
+];

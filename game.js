@@ -1,7 +1,7 @@
 // The Assembly of the Coast: screens and the live link. Content lives in data.js, scoring in sim.js.
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getDatabase,ref,set,update,onValue,push,remove,get,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import {NATIONS,STATS,SHORT,BASE,ROUNDS,CARRY,MOVES,DILEMMA,TECHNIQUES,OBSERVE,GOODS,NEEDS,MARKET,POLLS,WEEK,SESSION} from './data.js';
+import {NATIONS,STATS,SHORT,BASE,ROUNDS,CARRY,MOVES,DILEMMA,TECHNIQUES,OBSERVE,GOODS,NEEDS,MARKET,POLLS,WEEK,SESSION,JOKES} from './data.js';
 import * as S from './sim.js';
 
 const firebaseConfig={
@@ -28,7 +28,7 @@ const KEYS=S.KEYS;
 const JOIN_URL=location.origin+location.pathname.replace(/index\.html$/,'');
 
 const G={role:null,code:null,nation:null,pin:null,pins:{},config:null,base:BASE,manual:{},answers:{},joined:{}};
-let manualSeen=null,refNation='',refWhy='',pollPick='0',pollQ='',pollOpts='';
+let jokeSeen=null,manualSeen=null,refNation='',refWhy='',pollPick='0',pollQ='',pollOpts='';
 let unsubs=[],lastKey='',formKey='',lastBeep=-1,sound=false,panelOpen=false,showPins=false,openAdjust=null;
 
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
@@ -279,6 +279,18 @@ async function castVote(i){
 }
 
 // ---------- Council banners: fines and bonuses appear on every screen
+function crackerHTML(i){const j=JOKES[i%JOKES.length];return `<span class="kick">Christmas cracker</span><b>${esc(j[0])}</b><span class="punch">${esc(j[1])}</span>`}
+function announceJoke(){
+  const J=G.config&&G.config.joke;if(!J){if(jokeSeen===null)jokeSeen=0;return}
+  if(jokeSeen===null){jokeSeen=J.id;santaSays(J.i,true);return}
+  if(J.id===jokeSeen)return;jokeSeen=J.id;
+  document.querySelector('.banner.cracker')?.remove();
+  const b=document.createElement('div');b.className='banner cracker';b.innerHTML=crackerHTML(J.i);document.body.appendChild(b);
+  beep(1320,.12,true);setTimeout(()=>{b.classList.add('reveal');beep(660,.12,true);setTimeout(()=>beep(880,.2,true),140)},4500);setTimeout(()=>b.remove(),12000);
+  santaSays(J.i);
+}
+let santaT=0;
+function santaSays(i,quiet){const s=$('#santa-says');if(!s)return;const j=JOKES[i%JOKES.length];s.innerHTML=`<b>${esc(j[0])}</b><span>${esc(j[1])}</span>`;if(quiet)return;const sa=s.parentElement;sa.classList.add('talking');clearTimeout(santaT);santaT=setTimeout(()=>sa.classList.remove('talking'),14000)}
 function announceManual(v){
   const ks=Object.keys(v);
   if(manualSeen===null){manualSeen=new Set(ks);return}
@@ -405,7 +417,7 @@ function contentMain(p){
     return `<div class="card news"><span class="kick">The Assembly is in session</span><h2>Choose your facilitators and observers now</h2><p>The first crisis breaks in a few minutes. Before it does, every Cabinet decides who facilitates and who observes each of the ${numw(ROUNDS.length)} crises. Nobody does either job twice.</p></div>`+(host?rollHostHTML():rollTeamHTML())+rulesHTML()+(host?'':`<div class="brief"><h3>${nm(G.nation)}: decide now</h3><p style="margin:0">${ROUNDS.map((R,r)=>`Crisis ${r+1} (technique: ${esc(TECHNIQUES[r].name)}): who facilitates, and who observes?`).join('<br>')}</p></div>`);
   }
   if(p.k==='close'||p.k==='end')return finaleHTML(p.k==='close');
-  if(p.k==='break')return `<div class="card news breakcard"><span class="kick">The Assembly is adjourned</span><h2>Break: back when the clock reaches zero</h2><p>When the Assembly returns, the <b>Grand Bazaar</b> opens. Every Cabinet will send two envoys to other tables to haggle in person. Use the break to plan who goes, and what you will pay.</p></div>`+(host?marketBoardHTML():'');
+  if(p.k==='break')return `<div class="card news breakcard"><span class="kick">The Assembly is adjourned</span><h2>Break: back when the clock reaches zero</h2><p>When the Assembly returns, the <b>Grand Bazaar</b> opens. Every Cabinet will send two envoys to other tables to haggle in person. Use the break to plan who goes, and what you will pay.</p></div><div class="card crackercard">${crackerHTML(Math.floor((G.config&&G.config.start||0)/1000))}</div>`+(host?marketBoardHTML():'');
   if(p.k==='market')return host?`<div class="card news"><span class="kick">The Grand Bazaar is open</span><h2>Envoys: go and haggle</h2><p>Every crate can be sold once, and two nations want each one. A deal only counts when the buyer’s envoy has run home and typed in the seller’s code.</p></div>`+marketBoardHTML():marketTeamHTML();
   if(p.k==='marketreveal')return marketRevealHTML();
   if(p.k==='reveal'){
@@ -507,6 +519,8 @@ function updateBoard(p){
 
 // ---------- the render loop
 function refresh(dataChanged){
+  document.body.dataset.role=G.role||'';
+  if(dataChanged&&G.config)announceJoke();
   if(!G.role||!$('#clock'))return;
   const el=elapsed(),p=S.phaseAt(el);
   const twist=p.k==='cabinet'&&el-p.s>=S.twistAt(p.r);
@@ -616,6 +630,8 @@ function renderPanel(){
     <select id="refnation"><option value="">Choose a nation</option>${KEYS.map(k=>`<option value="${k}"${refNation===k?' selected':''}>${nm(k)}</option>`).join('')}</select>
     <input id="refwhy" placeholder="Reason (optional)" maxlength="80" style="margin-top:6px;width:100%" value="${esc(refWhy)}">
     <div class="btnrow" style="margin-top:6px"><button class="small" data-ref="phone">Phone spotted: −1</button><button class="small" data-ref="b1">Bonus +1</button><button class="small" data-ref="b2">Bonus +2</button></div>
+    <h3>Christmas</h3>
+    <div class="btnrow"><button class="small" data-act="cracker">Pull a Christmas cracker</button></div>
     <h3>The Council Referendum</h3>
     ${G.config&&G.config.poll?`<p class="muted" style="font-size:13px;margin:0 0 6px">${esc(G.config.poll.q)} (${G.config.poll.open?'open':'closed'})</p><div class="btnrow">${G.config.poll.open?'<button class="small" data-act="pollclose">Close the vote</button>':''}<button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="pollhide">Take it off the screens</button></div>`:''}
     <select id="pollpick" style="margin-top:6px;width:100%">${POLLS.map((p,i)=>`<option value="${i}"${pollPick===String(i)?' selected':''}>${esc(p[0])}</option>`).join('')}<option value="custom"${pollPick==='custom'?' selected':''}>Write my own…</option></select>
@@ -658,6 +674,7 @@ async function panelAction(a){
     if(pick==='custom'){q=$('#pollq').value.trim();opts=$('#pollopts').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,6)}else[q,opts]=POLLS[+pick];
     if(!q||opts.length<2){toast('Write a question and at least two answers.');return}
     await update(ref(db,`games/${G.code}/config`),{poll:{id:Date.now(),q,opts,open:true}});return}
+  if(a==='cracker'){let i;do{i=Math.floor(Math.random()*JOKES.length)}while(G.config&&G.config.joke&&JOKES.length>1&&i===G.config.joke.i);await update(ref(db,`games/${G.code}/config`),{joke:{id:Date.now(),i}});return}
   if(a==='pollclose'){await update(ref(db,`games/${G.code}/config/poll`),{open:false});return}
   if(a==='pollhide'){await remove(ref(db,`games/${G.code}/config/poll`));return}
   if(a==='learned'){document.body.insertAdjacentHTML('beforeend',learnedHTML());return}
