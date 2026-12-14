@@ -69,7 +69,7 @@ export function roundResult(r,answers){
 
 // Roll call: every empty ministry costs its own stat, once, when crisis 1 breaks.
 export const ROLL_AT=PHASES.find(p=>p.k==='news'&&p.r===0).s;
-export const ROLL_PENALTY=2;
+export const ROLL_PENALTY=0; // Week 13: switched off (strike day). Set back to 2 next term.
 export const rollOf=(joined,k)=>{const r=joined&&joined[k]&&joined[k].roll;return [0,1,2,3,4,5].map(i=>!!(r&&r[i]))};
 export function standings(base,allAnswers,manual,el,joined){
   const v={};KEYS.forEach(k=>v[k]=(base&&base[k]?base[k]:[60,60,60,60,60,60]).map(Number));

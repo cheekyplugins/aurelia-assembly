@@ -279,6 +279,43 @@ async function castVote(i){
 }
 
 // ---------- Council banners: fines and bonuses appear on every screen
+// ---------- The High Council soundboard: plays on every laptop
+const SFX={
+  cat:{l:'Cat',e:'🐱',c:'Meow.'},horn:{l:'Air horn',e:'📯',c:'Honk.'},trombone:{l:'Sad trombone',e:'🎺',c:'Wah wah wah waaah.'},
+  rimshot:{l:'Ba-dum-tss',e:'🥁',c:'Ba-dum-tss.'},crickets:{l:'Crickets',e:'🦗',c:'…'},bells:{l:'Sleigh bells',e:'🔔',c:'Jingle.'},
+  hoho:{l:'Santa',e:'🎅',c:'Ho ho ho!'},mariah:{l:'Mariah mode',e:'❄️',c:''}};
+const MARIAH_URL='https://www.youtube.com/results?search_query=Mariah+Carey+All+I+Want+for+Christmas+Is+You+official+video';
+let sfxSeen=null;
+function nz(c,D){const b=c.createBuffer(1,Math.ceil(c.sampleRate*D),c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const n=c.createBufferSource();n.buffer=b;return n}
+function sfxOut(c,v=.9){const comp=c.createDynamicsCompressor();const g=c.createGain();g.gain.value=v;g.connect(comp);comp.connect(c.destination);return g}
+function tone(c,out,{type='sine',f,f2,t,d,v=.5,a=.01,filt}){const o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);const g=c.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);if(filt){filt.connect(out);g.connect(filt)}else g.connect(out);o.start(t);o.stop(t+d+.05);return o}
+const PLAY={
+  cat(c,out,t){[[0,620,1],[0.95,700,1.15]].forEach(([s,p,len])=>{const o=c.createOscillator();o.type='sawtooth';const bp=c.createBiquadFilter();bp.type='bandpass';bp.Q.value=6;const g=c.createGain();const T=t+s;
+    o.frequency.setValueAtTime(p*.8,T);o.frequency.linearRampToValueAtTime(p*1.25,T+len*.35);o.frequency.linearRampToValueAtTime(p*.7,T+len);
+    bp.frequency.setValueAtTime(700,T);bp.frequency.linearRampToValueAtTime(1800,T+len*.35);bp.frequency.linearRampToValueAtTime(900,T+len);
+    g.gain.setValueAtTime(0,T);g.gain.linearRampToValueAtTime(.9,T+.08);g.gain.setValueAtTime(.9,T+len*.6);g.gain.linearRampToValueAtTime(0,T+len);
+    o.connect(bp);bp.connect(g);g.connect(out);o.start(T);o.stop(T+len+.05)})},
+  horn(c,out,t){[[0,.22],[.3,.22],[.6,1.1]].forEach(([s,d])=>[415,420,622].forEach(f=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;const g=c.createGain();g.gain.setValueAtTime(0,t+s);g.gain.linearRampToValueAtTime(.22,t+s+.02);g.gain.setValueAtTime(.22,t+s+d-.03);g.gain.linearRampToValueAtTime(0,t+s+d);o.connect(g);g.connect(out);o.start(t+s);o.stop(t+s+d+.02)}))},
+  trombone(c,out,t){const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;lp.connect(out);
+    [[293.7,0,.5],[277.2,.55,.5],[261.6,1.1,.5],[246.9,1.65,1.6]].forEach(([f,s,d],i)=>{const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;if(i===3){const l=c.createOscillator();l.frequency.value=6;const lg=c.createGain();lg.gain.value=6;l.connect(lg);lg.connect(o.frequency);l.start(t+s);l.stop(t+s+d)}
+      const g=c.createGain();g.gain.setValueAtTime(0,t+s);g.gain.linearRampToValueAtTime(.45,t+s+.06);g.gain.setValueAtTime(.45,t+s+d-.15);g.gain.linearRampToValueAtTime(0,t+s+d);o.connect(g);g.connect(lp);o.start(t+s);o.stop(t+s+d+.02)})},
+  rimshot(c,out,t){tone(c,out,{f:220,f2:90,t,d:.25,v:.9});tone(c,out,{f:160,f2:70,t:t+.22,d:.35,v:.9});
+    const n=nz(c,1.2),hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=6500;const g=c.createGain();g.gain.setValueAtTime(.7,t+.6);g.gain.exponentialRampToValueAtTime(.001,t+1.8);n.connect(hp);hp.connect(g);g.connect(out);n.start(t+.6);n.stop(t+1.8)},
+  crickets(c,out,t){for(let k=0;k<6;k++){const T=t+k*.75+Math.random()*.1;for(let j=0;j<3;j++)tone(c,out,{f:4400,t:T+j*.07,d:.05,v:.25,a:.005})}},
+  bells(c,out,t){for(let s=0;s<2.8;s+=.11){const T=t+s+Math.random()*.03;const n=nz(c,.12),hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=7000;const g=c.createGain();g.gain.setValueAtTime(.35,T);g.gain.exponentialRampToValueAtTime(.001,T+.12);n.connect(hp);hp.connect(g);g.connect(out);n.start(T);n.stop(T+.13);
+    tone(c,out,{f:2500+Math.random()*2500,t:T,d:.25,v:.08,a:.002})}},
+  hoho(c,out,t){if(!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Ho! Ho! Ho! Merry Christmas, ministers!');const v=zenVoice();if(v)u.voice=v;u.pitch=.1;u.rate=.75;speechSynthesis.speak(u)}catch(e){}},
+  mariah(c,out,t){PLAY.bells(c,out,t)}
+};
+function playSfx(k){const c=actx();const S_=SFX[k];if(!S_)return;
+  if(c&&c.state==='running'&&PLAY[k]){try{PLAY[k](c,sfxOut(c),c.currentTime+.03)}catch(e){}}
+  document.querySelectorAll('.sfxpop,.defrost').forEach(x=>x.remove());
+  if(k==='mariah'){document.body.insertAdjacentHTML('beforeend',`<div class="defrost">${Array.from({length:60},()=>`<i style="left:${Math.random()*100}%;animation-delay:${-Math.random()*6}s;animation-duration:${4+Math.random()*4}s;font-size:${12+Math.random()*22}px">❄</i>`).join('')}<div class="defrostcard"><span class="kick">Breaking news</span><b>Mariah Carey has defrosted.</b><small>It is officially Christmas in Aurelia.</small></div></div>`);setTimeout(()=>$('.defrost')?.remove(),14000);return}
+  document.body.insertAdjacentHTML('beforeend',`<div class="sfxpop"><span>${S_.e}</span><b>${esc(S_.c)}</b></div>`);setTimeout(()=>$('.sfxpop')?.remove(),2600);
+}
+function announceSfx(){const X=G.config&&G.config.sfx;if(!X){if(sfxSeen===null)sfxSeen=0;return}
+  if(X.id===sfxSeen)return;const first=sfxSeen===null;sfxSeen=X.id;if(first)return;if(now()-X.id<10000)playSfx(X.k)}
+
 // ---------- The Mindful Moment: three minutes of calm, then the Minister for Wellbeing (sound on every laptop)
 const ZEN_LEN=185,ZEN_FADE=150,ZEN_FART=166;
 const ZEN_SCRIPT=[[1,'Welcome to your mindful moment, by order of the High Council.'],[10,'Close your eyes. Sit comfortably.'],[19,'Breathe in, slowly… and breathe out.'],[30,'Let your shoulders drop.'],[40,'Let go of your action plan.'],[50,'Let go of the Round-Up.'],[60,'Let go of your scores. They are only numbers.'],[71,'Breathe in… and out.'],[82,'Let go of Larenne.'],[93,'Imagine the coast of Aurelia. The waves. The gentle sea breeze.'],[106,'Breathe in… and out.'],[117,'Feel the peace of the Assembly.'],[128,'Nothing can disturb you now.'],[139,'Now, let us sit together… in perfect silence.']];
@@ -396,7 +433,7 @@ function rulesHTML(){
     <li><b>Five decisions each time:</b> back or oppose the joint motion, your first move, who you turn to, your own dilemma, and your solution in one sentence.</li>
     <li><b>The joint motion needs five nations.</b> Name a nation that names you back and it becomes a pact.</li>
     <li><b>After crisis ${S.BREAK_AFTER+1}: a 15-minute break, then the Grand Bazaar.</b> Every nation has one crate to sell and needs two goods. Envoys walk to other tables and haggle face to face.</li>
-    <li><b>Empty seats cost points.</b> Tick who is here before crisis 1 breaks. Every missing minister costs their ministry’s stat −2.</li>
+    ${S.ROLL_PENALTY?'<li><b>Empty seats cost points.</b> Tick who is here before crisis 1 breaks. Every missing minister costs their ministry’s stat −'+S.ROLL_PENALTY+'.</li>':'<li><b>Roll call, no penalty today.</b> Because of the strike, empty seats cost nothing this week. Ministers at home can log in with your PIN and play.</li>'}
     <li><b>Phones away.</b> The Council may fine any Cabinet it catches on a phone. It may also reward a Cabinet it sees facilitating brilliantly.</li>
   </ol></div>`;
 }
@@ -472,13 +509,13 @@ const MINISTRIES=['Discovery','Culture','Diplomacy','Operations','Enterprise','S
 function rollTeamHTML(){
   const r=S.rollOf(G.joined,G.nation),n=r.filter(Boolean).length;
   return `<div class="card rollcall"><span class="kick">Roll call: before crisis 1 breaks</span><h2>Who is here for ${nm(G.nation)}?</h2>
-  <p>Tick every minister who is in the room. <b>Each empty seat costs its ministry’s stat ${S.ROLL_PENALTY} points</b> when the first crisis breaks: no Diplomacy minister, Alliances −${S.ROLL_PENALTY}; no Society minister, Wellbeing −${S.ROLL_PENALTY}. The roll call is shown on the main screen.</p>
+  ${S.ROLL_PENALTY?'':'<p><b>No penalty this week</b> (strike day). Tick who is here, in the room or logged in from home.</p>'}<p style="${S.ROLL_PENALTY?'':'display:none'}">Tick every minister who is in the room. <b>Each empty seat costs its ministry’s stat ${S.ROLL_PENALTY} points</b> when the first crisis breaks: no Diplomacy minister, Alliances −${S.ROLL_PENALTY}; no Society minister, Wellbeing −${S.ROLL_PENALTY}. The roll call is shown on the main screen.</p>
   <div class="rollgrid">${MINISTRIES.map((m,i)=>`<label class="${r[i]?'here':''}"><input type="checkbox" data-roll="${i}"${r[i]?' checked':''}><b>${m}</b><small>${STATS[i]}</small></label>`).join('')}</div>
-  <p class="muted" style="margin:10px 0 0">${n} of 6 here. ${n===6?'A full Cabinet: no penalty.':`Penalty if nobody else arrives: −${(6-n)*S.ROLL_PENALTY}.`}</p></div>`;
+  <p class="muted" style="margin:10px 0 0">${n} of 6 here. ${n===6?'A full Cabinet.':S.ROLL_PENALTY?`Penalty if nobody else arrives: −${(6-n)*S.ROLL_PENALTY}.`:'No penalty this week.'}</p></div>`;
 }
 function rollHostHTML(){
-  return `<div class="card"><span class="kick">Roll call: each empty seat costs its ministry’s stat −${S.ROLL_PENALTY} when crisis 1 breaks</span>
-  <div class="rolltable">${KEYS.map(k=>{const r=S.rollOf(G.joined,k),n=r.filter(Boolean).length;return `<b>${nm(k)}</b><span class="${n===6?'full':n<=1?'alone':''}">${n} of 6</span><small>${n===6?'Full Cabinet':r.map((h,i)=>h?'':SHORT[i]).filter(Boolean).map(s=>s+' −'+S.ROLL_PENALTY).join(' · ')}</small>`}).join('')}</div></div>`;
+  return `<div class="card"><span class="kick">${S.ROLL_PENALTY?`Roll call: each empty seat costs its ministry’s stat −${S.ROLL_PENALTY} when crisis 1 breaks`:'Roll call: no penalty this week (strike day)'}</span>
+  <div class="rolltable">${KEYS.map(k=>{const r=S.rollOf(G.joined,k),n=r.filter(Boolean).length;return `<b>${nm(k)}</b><span class="${n===6?'full':n<=1?'alone':''}">${n} of 6</span><small>${n===6?'Full Cabinet':r.map((h,i)=>h?'':SHORT[i]).filter(Boolean).map(s=>S.ROLL_PENALTY?s+' −'+S.ROLL_PENALTY:s+' away').join(' · ')}</small>`}).join('')}</div></div>`;
 }
 
 function contentHTML(p){return pollHTML()+contentMain(p)}
@@ -600,7 +637,7 @@ function updateBoard(p){
 // ---------- the render loop
 function refresh(dataChanged){
   document.body.dataset.role=G.role||'';
-  if(dataChanged&&G.config){announceJoke();announceZen()}
+  if(dataChanged&&G.config){announceJoke();announceZen();announceSfx()}
   if(!G.role||!$('#clock'))return;
   const el=elapsed(),p=S.phaseAt(el);
   const twist=p.k==='cabinet'&&el-p.s>=S.twistAt(p.r);
@@ -663,7 +700,7 @@ function reportHTML(){
   rank.forEach(k=>{
     const roll=S.rollOf(G.joined,k),here=roll.filter(Boolean).length;
     h+=`<div class="nation"><h2>${nm(k)}: ${B(k)} → ${T(k)} (${sg(T(k)-B(k))})</h2>
-    <h3>Roll call</h3><p>${here} of 6 ministers present. ${here===6?'A full Cabinet: no penalty.':'Empty seats: '+roll.map((x,i)=>x?'':`${MIN[i]} (${STATS[i]} −${S.ROLL_PENALTY})`).filter(Boolean).join(', ')+'.'}</p>`;
+    <h3>Roll call</h3><p>${here} of 6 ministers present. ${here===6?'A full Cabinet: no penalty.':!S.ROLL_PENALTY?'No roll-call penalty this week (strike day).':'Empty seats: '+roll.map((x,i)=>x?'':`${MIN[i]} (${STATS[i]} −${S.ROLL_PENALTY})`).filter(Boolean).join(', ')+'.'}</p>`;
     ROUNDS.forEach((rd,r)=>{
       if(el<S.revealStart(r))return;
       const a=(G.answers['r'+r]||{})[k],x=R[r],per=x.per[k];
@@ -712,6 +749,7 @@ function renderPanel(){
     <div class="btnrow" style="margin-top:6px"><button class="small" data-ref="phone">Phone spotted: −1</button><button class="small" data-ref="b1">Bonus +1</button><button class="small" data-ref="b2">Bonus +2</button></div>
     <h3>Christmas</h3>
     <div class="btnrow"><button class="small" data-act="cracker">Pull a Christmas cracker</button><button class="small" data-act="zen">A mindful moment (3 min)</button></div>
+    <h3 style="margin:14px 0 6px">The High Council soundboard <small class="muted">(plays on every laptop)</small></h3><div class="btnrow sfxrow">${Object.entries(SFX).map(([k,x])=>`<button class="small ghost" data-act="sfx:${k}">${x.e} ${x.l}</button>`).join('')}</div>
     <p class="muted" style="font-size:13px;margin:6px 0 0">The music, voice and grand finale play on the team laptops: tell everyone to turn their volume up. Press F on this laptop to fire the finale early, Esc to end.</p>
     <h3>The Council Referendum</h3>
     ${G.config&&G.config.poll?`<p class="muted" style="font-size:13px;margin:0 0 6px">${esc(G.config.poll.q)} (${G.config.poll.open?'open':'closed'})</p><div class="btnrow">${G.config.poll.open?'<button class="small" data-act="pollclose">Close the vote</button>':''}<button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="pollhide">Take it off the screens</button></div>`:''}
@@ -755,6 +793,7 @@ async function panelAction(a){
     if(pick==='custom'){q=$('#pollq').value.trim();opts=$('#pollopts').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,6)}else[q,opts]=POLLS[+pick];
     if(!q||opts.length<2){toast('Write a question and at least two answers.');return}
     await update(ref(db,`games/${G.code}/config`),{poll:{id:Date.now(),q,opts,open:true}});return}
+  if(a.startsWith('sfx:')){const k=a.slice(4);if(k==='mariah')window.open(MARIAH_URL,'_blank','noopener');const id=now();sfxSeen=id;playSfx(k);await update(ref(db,`games/${G.code}/config`),{sfx:{id,k}});return}
   if(a==='zen'){const at=now();panelOpen=false;$('#panel')?.remove();zenSeen=at;zenStart(at);await update(ref(db,`games/${G.code}/config`),{zen:{id:at,at}});return}
   if(a==='zenclose'){zenStop();await remove(ref(db,`games/${G.code}/config/zen`));return}
   if(a==='cracker'){let i;do{i=Math.floor(Math.random()*JOKES.length)}while(G.config&&G.config.joke&&JOKES.length>1&&i===G.config.joke.i);await update(ref(db,`games/${G.code}/config`),{joke:{id:Date.now(),i}});return}
