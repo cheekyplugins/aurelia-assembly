@@ -279,6 +279,19 @@ async function castVote(i){
 }
 
 // ---------- Council banners: fines and bonuses appear on every screen
+// ---------- The villain's message (video)
+let vidSeen=null;
+function playVillain(){
+  $('#vidov')?.remove();
+  document.body.insertAdjacentHTML('beforeend',`<div class="vidov" id="vidov"><video src="media/villain.mp4" playsinline autoplay></video><button class="ghost small vidclose">Close</button></div>`);
+  const ov=$('#vidov'),v=ov.querySelector('video');
+  const close=()=>{v.pause();ov.remove()};
+  v.onended=()=>setTimeout(close,600);ov.querySelector('.vidclose').onclick=close;
+  v.play().catch(()=>{v.muted=true;v.play().catch(()=>{});ov.insertAdjacentHTML('beforeend','<button class="zentap vidsound">Tap for sound</button>');ov.querySelector('.vidsound').onclick=e=>{v.muted=false;v.currentTime=0;v.play();e.target.remove()}});
+}
+function announceVid(){const X=G.config&&G.config.vid;if(!X){if(vidSeen===null)vidSeen=0;return}
+  if(X.id===vidSeen)return;const first=vidSeen===null;vidSeen=X.id;if(first)return;if(now()-X.id<15000)playVillain()}
+
 // ---------- The High Council soundboard: plays on every laptop
 const SFX={
   cat:{l:'Cat',e:'🐱',c:'Meow.'},fart:{l:'Parp',e:'💨',c:'Pardon.'},laugh:{l:'Laughter',e:'😂',c:'Ha!'},applause:{l:'Applause',e:'👏',c:'Bravo.'},
@@ -517,7 +530,7 @@ function contentMain(p){
   if(p.k==='wait'){
     if(host){
       const joined=KEYS.filter(k=>G.joined[k]);
-      return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div>
+      return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div><button class="villain" data-act="villain" aria-label="Play the message"><img src="media/villain.jpg" alt=""><span class="vplay">▶</span><span class="vcap">A message for the Assembly</span></button>
         <div class="tiles">${NATIONS.map(n=>`<div class="tile ${G.joined[n.k]?'on':''}"><b>${n.n}</b><span class="muted">${G.joined[n.k]?'Seated':'Waiting'}</span></div>`).join('')}</div>
         <p class="muted" style="margin-top:16px">${joined.length} of 8 Cabinets seated. Open the teacher controls (bottom right) to see the PINs and start the clock.</p>`+rollHostHTML()+rulesHTML();
     }
@@ -630,7 +643,7 @@ function updateBoard(p){
 // ---------- the render loop
 function refresh(dataChanged){
   document.body.dataset.role=G.role||'';
-  if(dataChanged&&G.config){announceJoke();announceZen();announceSfx()}
+  if(dataChanged&&G.config){announceJoke();announceZen();announceSfx();announceVid()}
   if(!G.role||!$('#clock'))return;
   const el=elapsed(),p=S.phaseAt(el);
   const twist=p.k==='cabinet'&&el-p.s>=S.twistAt(p.r);
@@ -742,6 +755,7 @@ function renderPanel(){
     <div class="btnrow" style="margin-top:6px"><button class="small" data-ref="phone">Phone spotted: −1</button><button class="small" data-ref="b1">Bonus +1</button><button class="small" data-ref="b2">Bonus +2</button></div>
     <h3>Christmas</h3>
     <div class="btnrow"><button class="small" data-act="cracker">Pull a Christmas cracker</button><button class="small" data-act="zen">A mindful moment (3 min)</button></div>
+    <div class="btnrow" style="margin-top:10px"><button class="small" data-act="villain">▶ Play the villain's message here</button><button class="small ghost" data-act="villainall">▶ Play it on every team laptop</button></div>
     <h3 style="margin:14px 0 6px">The High Council soundboard <small class="muted">(plays on every laptop)</small></h3><div class="btnrow sfxrow">${Object.entries(SFX).map(([k,x])=>`<button class="small ghost" data-act="sfx:${k}">${x.e} ${x.l}</button>`).join('')}</div>
     <p class="muted" style="font-size:13px;margin:6px 0 0">The music, voice and grand finale play on the team laptops: tell everyone to turn their volume up. Press F on this laptop to fire the finale early, Esc to end.</p>
     <h3>The Council Referendum</h3>
@@ -786,6 +800,8 @@ async function panelAction(a){
     if(pick==='custom'){q=$('#pollq').value.trim();opts=$('#pollopts').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,6)}else[q,opts]=POLLS[+pick];
     if(!q||opts.length<2){toast('Write a question and at least two answers.');return}
     await update(ref(db,`games/${G.code}/config`),{poll:{id:Date.now(),q,opts,open:true}});return}
+  if(a==='villain'){panelOpen=false;$('#panel')?.remove();playVillain();return}
+  if(a==='villainall'){const id=now();vidSeen=id;await update(ref(db,`games/${G.code}/config`),{vid:{id}});return}
   if(a.startsWith('sfx:')){const k=a.slice(4);if(k==='mariah')window.open(MARIAH_URL,'_blank','noopener');const id=now();sfxSeen=id;playSfx(k);await update(ref(db,`games/${G.code}/config`),{sfx:{id,k}});return}
   if(a==='zen'){const at=now();panelOpen=false;$('#panel')?.remove();zenSeen=at;zenStart(at);await update(ref(db,`games/${G.code}/config`),{zen:{id:at,at}});return}
   if(a==='zenclose'){zenStop();await remove(ref(db,`games/${G.code}/config/zen`));return}
