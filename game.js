@@ -28,7 +28,7 @@ const KEYS=S.KEYS;
 const JOIN_URL=location.origin+location.pathname.replace(/index\.html$/,'');
 
 const G={role:null,code:null,nation:null,pin:null,pins:{},config:null,base:BASE,manual:{},answers:{},joined:{}};
-let jokeSeen=null,manualSeen=null,refNation='',refWhy='',pollPick='0',pollQ='',pollOpts='';
+let zenSeen=null,jokeSeen=null,manualSeen=null,refNation='',refWhy='',pollPick='0',pollQ='',pollOpts='';
 let unsubs=[],lastKey='',formKey='',lastBeep=-1,sound=false,panelOpen=false,showPins=false,openAdjust=null;
 
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
@@ -279,6 +279,65 @@ async function castVote(i){
 }
 
 // ---------- Council banners: fines and bonuses appear on every screen
+// ---------- The Mindful Moment: three minutes of calm, then the Minister for Wellbeing
+const ZEN_LEN=180,ZEN_FART=168,ZEN_LINES=['Close your eyes.','Breathe in… slowly.','And breathe out.','Let go of the action plan.','Let go of the Round-Up.','Let go of Larenne.','Feel the stillness of the coast.','Breathe in…','…and out.','Notice the silence.'];
+let zen=null;
+function zenOverlay(){
+  return `<div class="zen" id="zen"><div class="zencircle"></div><p class="zentext" id="zentext">Close your eyes.</p><p class="zensub">${G.role==='host'?'A mindful moment, by order of the High Council':'Close the laptop lid halfway. Close your eyes.'}</p>${G.role==='host'?'<button class="ghost small zenclose" data-act="zenclose">End</button>':''}</div>`;
+}
+function zenStart(at){
+  zenStop();document.body.insertAdjacentHTML('beforeend',zenOverlay());
+  zen={at,timers:[],ctx:null,nodes:[]};
+  const left=Math.max(0,ZEN_LEN-(now()-at)/1000);
+  let li=0;const tick=()=>{const t=(now()-at)/1000;const el=$('#zentext');if(!el)return;
+    if(t>=ZEN_FART-14&&t<ZEN_FART){el.textContent='Stillness…'}else if(t<ZEN_FART){el.textContent=ZEN_LINES[li++%ZEN_LINES.length]}};
+  tick();zen.timers.push(setInterval(tick,9000));
+  zen.timers.push(setTimeout(zenStop,left*1000));
+  if(G.role==='host'){zenMusic(at);const f=ZEN_FART-(now()-at)/1000;if(f>0)zen.timers.push(setTimeout(zenFart,f*1000))}
+}
+function zenStop(){
+  if(!zen){$('#zen')?.remove();return}
+  zen.timers.forEach(t=>{clearInterval(t);clearTimeout(t)});
+  try{zen.nodes.forEach(n=>n.stop&&n.stop());zen.ctx&&zen.ctx.close()}catch(e){}
+  zen=null;$('#zen')?.remove();
+}
+function zenMusic(at){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  const c=new AC();zen.ctx=c;const out=c.createGain();zen.out=out;out.gain.value=0;out.connect(c.destination);
+  const t0=c.currentTime,elapsedS=(now()-at)/1000,fadeAt=Math.max(0,ZEN_FART-14-elapsedS);
+  out.gain.linearRampToValueAtTime(.18,t0+4);out.gain.setValueAtTime(.18,t0+fadeAt);out.gain.linearRampToValueAtTime(0,t0+fadeAt+8);
+  [[110,0],[164.8,.3],[220,.6],[277.2,.9]].forEach(([f,ph])=>{const o=c.createOscillator();o.type='sine';o.frequency.value=f;
+    const g=c.createGain();g.gain.value=.25;const l=c.createOscillator();l.frequency.value=.07+ph*.05;const lg=c.createGain();lg.gain.value=.2;l.connect(lg);lg.connect(g.gain);
+    o.connect(g);g.connect(out);o.start();l.start();zen.nodes.push(o,l)});
+}
+function zenFart(){if(!zen||zen.fired)return;zen.fired=true;if(zen.out&&zen.ctx){zen.out.gain.cancelScheduledValues(zen.ctx.currentTime);zen.out.gain.setTargetAtTime(0,zen.ctx.currentTime,.05)}const el=$('#zentext');if(el)el.textContent='Stillness…';setTimeout(fart,900)}
+function fart(){
+  const c=(zen&&zen.ctx)||new (window.AudioContext||window.webkitAudioContext)();if(c.state==='suspended')c.resume();
+  const t=c.currentTime+.05,D=2.6;
+  const comp=c.createDynamicsCompressor();comp.threshold.value=-20;comp.ratio.value=6;const master=c.createGain();master.gain.value=1.6;master.connect(comp);comp.connect(c.destination);
+  const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(900,t);lp.frequency.linearRampToValueAtTime(380,t+D);lp.Q.value=4;lp.connect(master);
+  const o=c.createOscillator();o.type='sawtooth';const amp=c.createGain();amp.gain.value=0;o.connect(amp);amp.connect(lp);
+  let f=118;for(let s=0;s<D;s+=.035){f=Math.max(48,f*(.985+Math.random()*.02)-0.4);o.frequency.setValueAtTime(f+Math.random()*18,t+s)}
+  for(let s=0,on=true;s<D;s+=.018+Math.random()*.03,on=!on){const env=s<.08?s/.08:s>D-.5?Math.max(0,(D-s)/.5):1;amp.gain.setValueAtTime(on?.9*env:.12*env,t+s)}
+  amp.gain.setValueAtTime(0,t+D);
+  const nb=c.createBuffer(1,c.sampleRate*D,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.5;
+  const n=c.createBufferSource();n.buffer=nb;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=300;bp.Q.value=.8;const ng=c.createGain();ng.gain.setValueAtTime(.35,t);ng.gain.linearRampToValueAtTime(0,t+D);n.connect(bp);bp.connect(ng);ng.connect(lp);
+  const sq=c.createOscillator();sq.type='square';const sg=c.createGain();sg.gain.value=0;sq.frequency.setValueAtTime(210,t+D);sq.frequency.linearRampToValueAtTime(320,t+D+.25);sg.gain.setValueAtTime(.25,t+D);sg.gain.linearRampToValueAtTime(0,t+D+.28);sq.connect(sg);sg.connect(lp);
+  o.start(t);o.stop(t+D+.05);n.start(t);n.stop(t+D);sq.start(t+D);sq.stop(t+D+.3);
+  setTimeout(()=>{const el=$('#zentext');if(el){el.innerHTML='The High Council apologises.<br><small>That was the Minister for Wellbeing.</small>';$('#zen')?.classList.add('after')}},(D+.6)*1000);
+}
+document.addEventListener('keydown',e=>{
+  if(!zen||G.role!=='host')return;
+  if(e.key==='f'||e.key==='F'){e.preventDefault();zenFart()}
+  if(e.key==='Escape'){zenStop();remove(ref(db,`games/${G.code}/config/zen`)).catch(()=>{})}
+});
+function announceZen(){
+  const Z=G.config&&G.config.zen;
+  if(!Z){if(zenSeen===null)zenSeen=0;else if(zen){zenSeen=0;zenStop()}return}
+  if(Z.id===zenSeen)return;const first=zenSeen===null;zenSeen=Z.id;
+  if((now()-Z.at)/1000<ZEN_LEN&&!(first&&G.role==='host'))zenStart(Z.at);
+}
+
 function crackerHTML(i){const j=JOKES[i%JOKES.length];return `<span class="kick">Christmas cracker</span><b>${esc(j[0])}</b><span class="punch">${esc(j[1])}</span>`}
 function announceJoke(){
   const J=G.config&&G.config.joke;if(!J){if(jokeSeen===null)jokeSeen=0;return}
@@ -520,7 +579,7 @@ function updateBoard(p){
 // ---------- the render loop
 function refresh(dataChanged){
   document.body.dataset.role=G.role||'';
-  if(dataChanged&&G.config)announceJoke();
+  if(dataChanged&&G.config){announceJoke();announceZen()}
   if(!G.role||!$('#clock'))return;
   const el=elapsed(),p=S.phaseAt(el);
   const twist=p.k==='cabinet'&&el-p.s>=S.twistAt(p.r);
@@ -631,7 +690,8 @@ function renderPanel(){
     <input id="refwhy" placeholder="Reason (optional)" maxlength="80" style="margin-top:6px;width:100%" value="${esc(refWhy)}">
     <div class="btnrow" style="margin-top:6px"><button class="small" data-ref="phone">Phone spotted: −1</button><button class="small" data-ref="b1">Bonus +1</button><button class="small" data-ref="b2">Bonus +2</button></div>
     <h3>Christmas</h3>
-    <div class="btnrow"><button class="small" data-act="cracker">Pull a Christmas cracker</button></div>
+    <div class="btnrow"><button class="small" data-act="cracker">Pull a Christmas cracker</button><button class="small" data-act="zen">A mindful moment (3 min)</button></div>
+    <p class="muted" style="font-size:13px;margin:6px 0 0">Turn the projector volume up first. Press F on this laptop to bring the moment forward.</p>
     <h3>The Council Referendum</h3>
     ${G.config&&G.config.poll?`<p class="muted" style="font-size:13px;margin:0 0 6px">${esc(G.config.poll.q)} (${G.config.poll.open?'open':'closed'})</p><div class="btnrow">${G.config.poll.open?'<button class="small" data-act="pollclose">Close the vote</button>':''}<button class="small ghost" style="color:var(--ink);border-color:var(--ink)" data-act="pollhide">Take it off the screens</button></div>`:''}
     <select id="pollpick" style="margin-top:6px;width:100%">${POLLS.map((p,i)=>`<option value="${i}"${pollPick===String(i)?' selected':''}>${esc(p[0])}</option>`).join('')}<option value="custom"${pollPick==='custom'?' selected':''}>Write my own…</option></select>
@@ -674,6 +734,8 @@ async function panelAction(a){
     if(pick==='custom'){q=$('#pollq').value.trim();opts=$('#pollopts').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,6)}else[q,opts]=POLLS[+pick];
     if(!q||opts.length<2){toast('Write a question and at least two answers.');return}
     await update(ref(db,`games/${G.code}/config`),{poll:{id:Date.now(),q,opts,open:true}});return}
+  if(a==='zen'){const at=now();panelOpen=false;$('#panel')?.remove();zenSeen=at;zenStart(at);await update(ref(db,`games/${G.code}/config`),{zen:{id:at,at}});return}
+  if(a==='zenclose'){zenStop();await remove(ref(db,`games/${G.code}/config/zen`));return}
   if(a==='cracker'){let i;do{i=Math.floor(Math.random()*JOKES.length)}while(G.config&&G.config.joke&&JOKES.length>1&&i===G.config.joke.i);await update(ref(db,`games/${G.code}/config`),{joke:{id:Date.now(),i}});return}
   if(a==='pollclose'){await update(ref(db,`games/${G.code}/config/poll`),{open:false});return}
   if(a==='pollhide'){await remove(ref(db,`games/${G.code}/config/poll`));return}
