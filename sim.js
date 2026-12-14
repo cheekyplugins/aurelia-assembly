@@ -1,5 +1,5 @@
 // The simulation: pure functions, no screen and no database. Every screen runs the same maths on the same answers.
-import {NATIONS,ROUNDS,MOTION_FX,MOVES,DILEMMA,GOODS,NEEDS,MARKET} from './data.js';
+import {NATIONS,ROUNDS,MOTION_FX,MOVES,DILEMMA,GOODS,NEEDS,MARKET,SESSION} from './data.js';
 
 export const KEYS=NATIONS.map(n=>n.k);
 const IDX={res:0,pres:1,all:2,infra:3,pros:4,well:5};
@@ -8,10 +8,12 @@ export const nameOf=k=>(NATIONS.find(n=>n.k===k)||{n:k}).n;
 // Timeline in game minutes (Week 12): open, crisis 1, crisis 2, a break, the Grand Bazaar, crisis 3, close.
 export const BREAK_AFTER=1; // the break and the Bazaar come after this crisis (0-based)
 const CRISIS=[['news',3,'Breaking news'],['cabinet',20,'Cabinet session'],['answer',4,'Submit your answers'],['reveal',4,'The reveal']];
+export const stakes=r=>((SESSION||[])[r]||{}).stakes||1;
+export const twistAt=r=>((SESSION||[])[r]||{}).twistAt||10;
 export const PHASES=(()=>{
   const p=[{k:'open',r:-1,d:10,t:'The Assembly convenes'}];
   ROUNDS.forEach((_,r)=>{
-    CRISIS.forEach(([k,d,t])=>p.push({k,r,d,t}));
+    CRISIS.forEach(([k,d,t])=>p.push({k,r,d:k==='cabinet'&&SESSION&&SESSION[r]?SESSION[r].cabinet:d,t}));
     if(r===BREAK_AFTER)p.push({k:'break',r,d:15,t:'Break'},{k:'market',r,d:15,t:'The Grand Bazaar'},{k:'marketreveal',r,d:3,t:'The Bazaar closes'});
   });
   p.push({k:'close',r:ROUNDS.length-1,d:10,t:'The Assembly rises'});
@@ -30,7 +32,7 @@ export function phaseAt(el){
 export const canAnswer=p=>['news','cabinet','answer'].includes(p.k);
 
 export function parseFx(str){
-  return String(str||'').trim().split(/\s+/).filter(Boolean).map(t=>{const[s,v]=t.split(':');return [IDX[s],+v]}).filter(([i,v])=>i!=null&&!isNaN(v));
+  return String(str||'').trim().split(/\s+/).filter(Boolean).map(t=>{const[s,v]=t.split(':');const[a,b]=s.split('.');return b?[IDX[b],+v,a]:[IDX[a],+v,null]}).filter(([i,v])=>i!=null&&!isNaN(v));
 }
 
 // answers: {nation: {motion:0|1, move:0-3, partner:'nation'|'', dilemma:0-2, solution, fac}}
@@ -47,9 +49,9 @@ export function roundResult(r,answers){
   got.forEach(k=>{
     const a=answers[k];
     const mv=MOVES[r][a.move];
-    if(mv)parseFx(mv[1]).forEach(([i,v])=>add(k,i,v,mv[0]));
+    if(mv)parseFx(mv[1]).forEach(([i,v,t])=>t&&t!==k?add(t,i,v,`${nameOf(k)}: ${mv[0]}`):add(k,i,v,mv[0]));
     const dl=DILEMMA[r][k]&&DILEMMA[r][k][1][a.dilemma];
-    if(dl)parseFx(dl[1]).forEach(([i,v])=>add(k,i,v,dl[0]));
+    if(dl)parseFx(dl[1]).forEach(([i,v,t])=>t&&t!==k?add(t,i,v,`${nameOf(k)}: ${dl[0]}`):add(k,i,v,dl[0]));
     if(a.partner&&a.partner!==k&&KEYS.includes(a.partner)){
       noms[a.partner]=(noms[a.partner]||0)+1;
       const b=answers[a.partner];
@@ -59,6 +61,7 @@ export function roundResult(r,answers){
   Object.entries(noms).forEach(([k,n])=>add(k,IDX.pres,Math.min(2,n),`trusted by ${n} nation${n>1?'s':''}`));
   mutual.forEach(([a,b])=>{add(a,IDX.all,1,`pact with ${nameOf(b)}`);add(b,IDX.all,1,`pact with ${nameOf(a)}`)});
   KEYS.filter(k=>!answers[k]).forEach(k=>{add(k,IDX.pres,-1,'an empty chair');add(k,IDX.well,-1,'a government that said nothing')});
+  const m=stakes(r);if(m!==1)fx.forEach(f=>{f.v=Math.round(f.v*m)});
   const per={};
   KEYS.forEach(k=>{const c=fx.filter(f=>f.k===k);per[k]={changes:c,net:c.reduce((a,f)=>a+f.v,0)}});
   return {r,passed,back,opp,got,fx,per,mutual,noms};

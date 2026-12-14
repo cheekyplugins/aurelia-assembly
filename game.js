@@ -1,7 +1,7 @@
 // The Assembly of the Coast: screens and the live link. Content lives in data.js, scoring in sim.js.
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getDatabase,ref,set,update,onValue,push,remove,get,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-import {NATIONS,STATS,SHORT,BASE,ROUNDS,CARRY,MOVES,DILEMMA,TECHNIQUES,OBSERVE,GOODS,NEEDS,MARKET,POLLS,WEEK} from './data.js';
+import {NATIONS,STATS,SHORT,BASE,ROUNDS,CARRY,MOVES,DILEMMA,TECHNIQUES,OBSERVE,GOODS,NEEDS,MARKET,POLLS,WEEK,SESSION} from './data.js';
 import * as S from './sim.js';
 
 const firebaseConfig={
@@ -173,9 +173,10 @@ function stepsHTML(p){
 
 function newsHTML(p){
   const R=ROUNDS[p.r],el=elapsed();
-  const twist=(p.k==='cabinet'&&el-p.s>=S.TWIST_AT)||p.k==='answer';
+  const twist=(p.k==='cabinet'&&el-p.s>=S.twistAt(p.r))||p.k==='answer';
   let h='';
   if(p.r>0){const prev=S.roundResult(p.r-1,G.answers['r'+(p.r-1)]);h+=`<div class="carry">${esc(prev.passed?CARRY[p.r-1].pass:CARRY[p.r-1].fail)}</div>`}
+  if(S.stakes(p.r)>1)h+=`<div class="stakes">Double stakes: every point in this crisis counts ×${S.stakes(p.r)}</div>`;
   h+=`<div class="card news"><span class="kick">Crisis ${p.r+1} of ${ROUNDS.length} · ${esc(R.kind)}</span><h2>${esc(R.name)}</h2><p>${esc(R.news)}</p></div>`;
   if(twist)h+=`<div class="twist">Breaking: ${esc(R.twist)}</div>`;
   h+=`<div class="motion"><b>The joint motion before the Assembly</b><p style="margin:6px 0 0">${esc(R.motion)}</p><p class="rules" style="margin:8px 0 0">It passes if five or more nations back it.</p></div>`;
@@ -236,7 +237,9 @@ async function makeDeal(f){
   const k=G.nation,fd=new FormData(f),b=fd.get('buyer'),price=Number(fd.get('price'))||0;
   if(S.marketResult(G.answers).sold[k]){toast('Your crate is already sold.');return}
   const code=String(100+Math.floor(Math.random()*900));
-  try{await set(ref(db,`games/${G.code}/answers/d-${k}-${b}/${k}`),{price,code,pin:G.pin,at:serverTimestamp()});beep(880,.15,true);toast(`Deal code for ${nm(b)}: ${code}`)}catch(e){toast('Not sent: '+e.message)}
+  try{await set(ref(db,`games/${G.code}/answers/d-${k}-${b}/${k}`),{price,code,pin:G.pin,at:serverTimestamp()});beep(880,.15,true);toast(`Deal code for ${nm(b)}: ${code}`);
+    const id=`d-${k}-${b}`;G.answers=Object.assign({},G.answers,{[id]:Object.assign({},G.answers[id],{[k]:{price,code,at:Date.now()}})});
+    const c=$('#formbox .codes'),f2=document.createElement('div');f2.innerHTML=marketFormHTML();const nc=f2.querySelector('.codes');if(nc){if(c)c.replaceWith(nc);else $('#deal').after(nc)}}catch(e){toast('Not sent: '+e.message)}
 }
 async function sealDeal(f){
   if(S.phaseAt(elapsed()).k!=='market'){toast('The Bazaar is closed.');return}
@@ -289,13 +292,15 @@ function rulesHTML(){
   return `<div class="card howto"><span class="kick">How the Assembly works · ${esc(WEEK)}</span><h2>${NUMW[ROUNDS.length]} crises, a break and a market. One clock nobody can stop.</h2>
   <div class="flow">
     <div><b>3 min</b><span>Breaking news</span><small>The crisis hits every screen at once.</small></div>
-    <div><b>20 min</b><span>Cabinet session</span><small>Your facilitator runs it with this crisis’s technique. A twist lands at minute 10.</small></div>
+    <div><b>${SESSION.map(s=>s.cabinet).join(' / ')} min</b><span>Cabinet session</span><small>Your facilitator runs it, step by step, from the card on screen. A twist lands halfway.</small></div>
     <div><b>4 min</b><span>Answers</span><small>The choices appear on your laptop. Match them to what you decided.</small></div>
     <div><b>4 min</b><span>The reveal</span><small>The Council scores every nation and the standings move.</small></div>
   </div>
   <ol class="rulelist">
     <li><b>One laptop per Cabinet.</b> It shows the crisis, your secret briefing and, later, your questions.</li>
     <li><b>A different facilitator and a different observer for every crisis.</b> The facilitator must use the technique on the card. The observer stays silent, watches, and rates the facilitator.</li>
+    <li><b>Crisis 1 is hands-on:</b> brainstorm at your flipchart with sticky notes, build a prototype of your solution, then improve it.</li>
+    <li><b>${SESSION.filter(s=>s.stakes>1).length?`Crises ${SESSION.map((s,i)=>s.stakes>1?i+1:0).filter(Boolean).join(' and ')} are DOUBLE STAKES:`:''}</b> ${SESSION.some(s=>s.stakes>1)?'every point won or lost counts twice.':''}</li>
     <li><b>Five decisions each time:</b> back or oppose the joint motion, your first move, who you turn to, your own dilemma, and your solution in one sentence.</li>
     <li><b>The joint motion needs five nations.</b> Name a nation that names you back and it becomes a pact.</li>
     <li><b>After crisis ${S.BREAK_AFTER+1}: a 15-minute break, then the Grand Bazaar.</b> Every nation has one crate to sell and needs two goods. Envoys walk to other tables and haggle face to face.</li>
@@ -303,7 +308,7 @@ function rulesHTML(){
     <li><b>Phones away.</b> The Council may fine any Cabinet it catches on a phone. It may also reward a Cabinet it sees facilitating brilliantly.</li>
   </ol></div>`;
 }
-const facSteps=r=>[[0,3,'Diverge','Three minutes of silence: every minister writes down their own ideas.'],[3,14,(TECHNIQUES[r]||{}).name||'Discuss',(TECHNIQUES[r]||{}).how||''],[14,20,'Decide','Settle the four decisions. Write your solution in one sentence.']];
+const facSteps=r=>(SESSION[r]&&SESSION[r].steps)||[[0,3,'Diverge',''],[3,14,'Discuss',''],[14,20,'Decide','']];
 function facStep(p,el){const m=el-p.s;return facSteps(p.r).findIndex(([a,b])=>m>=a&&m<b)}
 function facCardHTML(p,el){
   const i=facStep(p,el);
@@ -362,7 +367,7 @@ function finaleHTML(animate){
   const w=list[0],wd=animate?7*STEP+2.4:0;
   const conf=animate?Array.from({length:28},(_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${wd+(i%7)*0.15}s;background:${['#C9A13B','#E2C36A','#F4EFE4','#B23A2F'][i%4]}"></i>`).join(''):'';
   const aw=awardsData(list);
-  return `<div class="finale"><div class="kick">The final reveal</div><h2>The High Council’s final ruling</h2>
+  return `<div class="finale"><div class="kick">The final reveal</div><h2>The High Council’s final ruling</h2><p class="xmas">Merry Christmas from the High Council of Aurelia</p>
     <p class="muted" style="margin:6px 0 18px">${NUMW[ROUNDS.length]} crises, one Bazaar, eight nations. From eighth place to first.</p>
     <div class="ladder">${ladder}</div>
     <div class="winner" style="animation-delay:${wd}s"><div class="confetti">${conf}</div><div class="kick">Leading the coast</div><h1>${nm(w.k)}</h1><div class="score">${w.t}</div><p>${w.c>0?'+':''}${w.c} since the Assembly opened</p></div>
@@ -503,7 +508,7 @@ function updateBoard(p){
 function refresh(dataChanged){
   if(!G.role||!$('#clock'))return;
   const el=elapsed(),p=S.phaseAt(el);
-  const twist=p.k==='cabinet'&&el-p.s>=S.TWIST_AT;
+  const twist=p.k==='cabinet'&&el-p.s>=S.twistAt(p.r);
   const key=`${p.k}-${p.r}-${twist}-${p.k==='cabinet'?facStep(p,el):''}`;
   if(key!==lastKey||dataChanged){
     if(key!==lastKey&&lastKey&&p.k==='close'&&!lastKey.startsWith('close'))setTimeout(fanfare,(7*1.6+2.4)*1000);

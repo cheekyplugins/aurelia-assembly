@@ -254,3 +254,6 @@ body[data-phase=close] aside,body[data-phase=end] aside{display:none}
 .rate label{display:flex;align-items:center;gap:3px;border:1px solid #C9C2B0;border-radius:8px;padding:4px 8px;cursor:pointer}
 .breakcard h2{font-size:clamp(36px,4vw,60px)}
 .banner.bonus .kick{color:var(--navy)}.banner.fine .kick{color:#FFE3DF}
+.stakes{display:inline-block;margin:0 0 10px;padding:8px 16px;border-radius:99px;background:#B23A2F;color:#fff;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:15px;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.04)}}
+.xmas{font-family:"EB Garamond",serif;font-size:26px;color:var(--gold2);margin:4px 0 0}
