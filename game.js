@@ -283,7 +283,7 @@ async function castVote(i){
 let vidSeen=null;
 function playVillain(){
   $('#vidov')?.remove();
-  document.body.insertAdjacentHTML('beforeend',`<div class="vidov" id="vidov"><video src="media/news.mp4" playsinline autoplay></video><button class="ghost small vidclose">Close</button></div>`);
+  document.body.insertAdjacentHTML('beforeend',`<div class="vidov" id="vidov"><video src="media/news.mp4?v=2" playsinline autoplay></video><button class="ghost small vidclose">Close</button></div>`);
   const ov=$('#vidov'),v=ov.querySelector('video');
   const close=()=>{v.pause();ov.remove()};
   v.onended=()=>setTimeout(close,600);ov.querySelector('.vidclose').onclick=close;
@@ -530,7 +530,7 @@ function contentMain(p){
   if(p.k==='wait'){
     if(host){
       const joined=KEYS.filter(k=>G.joined[k]);
-      return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div><button class="villain" data-act="villain" aria-label="Play Aurelian News"><img src="media/news.jpg" alt=""><span class="vplay">▶</span><span class="vcap">Aurelian News · Channel 13</span></button>
+      return `<div class="card joinbox"><div class="kick">Open on one laptop per Cabinet</div><div class="url">${esc(JOIN_URL)}#join</div><div class="muted" style="margin:14px 0 6px">then enter the game code</div><div class="code">${esc(G.code)}</div></div><button class="villain" data-act="villain" aria-label="Play Aurelian News"><img src="media/news.jpg?v=2" alt=""><span class="vplay">▶</span><span class="vcap">Aurelian News · Channel 13</span></button>
         <div class="tiles">${NATIONS.map(n=>`<div class="tile ${G.joined[n.k]?'on':''}"><b>${n.n}</b><span class="muted">${G.joined[n.k]?'Seated':'Waiting'}</span></div>`).join('')}</div>
         <p class="muted" style="margin-top:16px">${joined.length} of 8 Cabinets seated. Open the teacher controls (bottom right) to see the PINs and start the clock.</p>`+rollHostHTML()+rulesHTML();
     }
